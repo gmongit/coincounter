@@ -13,6 +13,10 @@ runs/
 *.pt
 *.cache
 
+# Lokale Notizen & Kursunterlagen (Skript urheberrechtlich geschützt), Claude-Kontext
+docs/
+CLAUDE.md
+
 # IDE / OS
 .vscode/
 .idea/
