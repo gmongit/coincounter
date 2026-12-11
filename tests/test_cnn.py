@@ -132,3 +132,31 @@ def test_training_can_overfit_tiny_batch():
         last = run_epoch(model, loader, criterion, device, optimizer)
     assert last["loss"] < 0.2 * first["loss"]
     assert run_epoch(model, loader, criterion, device)["acc"] == 1.0
+
+
+def test_read_box_file_with_and_without_conf(tmp_path):
+    """YOLO prediction lines have a 6th column (conf), label files do not."""
+    from coincounter.cnn_inference import read_box_file
+    path = tmp_path / "boxes.txt"
+    path.write_text("7 0.5 0.4 0.1 0.2 0.93\n3 0.2 0.3 0.1 0.1\n\n")
+    assert read_box_file(path) == [(0.5, 0.4, 0.1, 0.2, 0.93), (0.2, 0.3, 0.1, 0.1, 1.0)]
+
+
+def test_classify_boxes_swaps_bgr_to_rgb(monkeypatch):
+    """The crop handed to the CNN must be RGB although OpenCV images are BGR."""
+    from coincounter import cnn_inference
+
+    image_bgr = np.zeros((100, 100, 3), dtype=np.uint8)
+    image_bgr[..., 0] = 255  # pure blue in BGR order
+    seen = {}
+
+    def spy_transform(img):
+        seen["pixel"] = img.getpixel((10, 10))
+        return torch.zeros(3, 32, 32)
+
+    monkeypatch.setattr(cnn_inference, "build_transforms", lambda size, train: spy_transform)
+    model = SmallCNN()
+    results = cnn_inference.classify_boxes(model, {"img_size": 32}, image_bgr,
+                                           [(0.5, 0.5, 0.4, 0.4, 0.9)])
+    assert seen["pixel"] == (0, 0, 255)  # blue ends up in the B channel of RGB
+    assert len(results) == 1 and results[0]["class"] in CLASS_NAMES
