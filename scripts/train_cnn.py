@@ -1,7 +1,10 @@
 """Train a CNN that classifies single coin crops into the 8 euro coin classes.
 
-Validation is always done on the dataset2 validation crops, because those
-come from real photos like the ones the final system has to handle.
+Validation uses the dataset2 validation crops by default, because those come
+from real photos like the ones the final system has to handle. With
+``--val-sources dataset2 euro_small`` the Roboflow validation crops are added:
+dataset2 val alone (73 crops) is already at 100 % for good models and can no
+longer tell them apart (early stopping would then pick an arbitrary epoch).
 
 Examples (from the project root)::
 
@@ -47,8 +50,10 @@ def parse_args():
     """Read the command line options."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--model", choices=["small", "resnet18"], default="small")
-    parser.add_argument("--train-sources", nargs="+", choices=["dataset2", "coins"],
+    parser.add_argument("--train-sources", nargs="+", choices=["dataset2", "coins", "euro_small"],
                         default=["dataset2"], help="data sets used for training")
+    parser.add_argument("--val-sources", nargs="+", choices=["dataset2", "euro_small"],
+                        default=["dataset2"], help="data sets used for validation")
     parser.add_argument("--variant", choices=["raw", "pp"], default="raw",
                         help="dataset2 crops from raw or preprocessed photos")
     parser.add_argument("--img-size", type=int, default=None,
@@ -63,6 +68,9 @@ def parse_args():
     parser.add_argument("--patience", type=int, default=12)
     parser.add_argument("--no-class-weights", action="store_true",
                         help="plain cross-entropy instead of class-weighted loss")
+    parser.add_argument("--workers", type=int, default=0,
+                        help="DataLoader worker processes that prepare/augment the "
+                             "next batches in parallel (0 = in the main process)")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--name", required=True, help="run folder name in runs/cnn/")
     return parser.parse_args()
@@ -83,17 +91,27 @@ def main():
     # ---- data -------------------------------------------------------------
     train_roots = [crop_roots(src, "train", args.variant) for src in args.train_sources]
     train_set = CoinCropDataset(train_roots, build_transforms(args.img_size, train=True))
-    val_set = CoinCropDataset([crop_roots("dataset2", "val", args.variant)],
+    val_roots = [crop_roots(src, "val", args.variant) for src in args.val_sources]
+    val_set = CoinCropDataset(val_roots,
                               build_transforms(args.img_size, train=False))
     counts = train_set.class_counts()
     print(f"train: {len(train_set)} crops  "
           + "  ".join(f"{c}={n}" for c, n in zip(CLASS_NAMES, counts)))
-    print(f"val  : {len(val_set)} crops (dataset2, {args.variant})")
+    print(f"val  : {len(val_set)} crops ({' + '.join(args.val_sources)}, {args.variant})")
 
     # shuffle only the training data: the order of a batch must not carry
     # information, but validation results are easier to compare unshuffled
-    train_loader = DataLoader(train_set, batch_size=args.batch_size, shuffle=True)
-    val_loader = DataLoader(val_set, batch_size=64)
+    # workers: augmentation (affine warp, colour jitter) runs on the CPU; with
+    # workers > 0 it happens in separate processes while the network computes.
+    # persistent_workers keeps them alive between epochs (on Windows every new
+    # worker starts a fresh Python interpreter). pin_memory speeds up the copy
+    # to a GPU and is pointless on the CPU.
+    loader_opts = {"num_workers": args.workers,
+                   "persistent_workers": args.workers > 0,
+                   "pin_memory": device.type == "cuda"}
+    train_loader = DataLoader(train_set, batch_size=args.batch_size, shuffle=True,
+                              **loader_opts)
+    val_loader = DataLoader(val_set, batch_size=64, **loader_opts)
 
     # ---- loss -------------------------------------------------------------
     weights = None if args.no_class_weights else class_weights(counts).to(device)

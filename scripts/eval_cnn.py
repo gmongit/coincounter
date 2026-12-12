@@ -3,11 +3,13 @@
 For every run the best checkpoint is tested on
 
 * ``dataset2 val``  - crops from real photos (main metric),
-* ``coins test``    - the separate test split of kaa/coins-dataset.
+* ``coins test``    - the separate test split of kaa/coins-dataset,
+* ``euro_small test`` - the test split of the Roboflow euro coin photos
+  (only if ``scripts/prepare_euro_small_crops.py`` has been run).
 
 Besides accuracy / macro-F1 the script reports the recall per class, a
 confusion matrix and - the actual goal of the project - the total coin value
-per photo of dataset2 val. The crops are cut from the ground-truth boxes, so
+per photo of dataset2 val and euro_small test. The crops are cut from the ground-truth boxes, so
 this measures the classifier alone, as if the detector were perfect.
 
 Usage (from the project root)::
@@ -122,7 +124,7 @@ def evaluate_split(model, config, source, split, out_dir, device):
     result["n"] = len(dataset)
     save_confusion(y_true, y_pred, f"{out_dir.name} - {source} {split}",
                    out_dir / f"confusion_{source}_{split}.png")
-    if source == "dataset2":
+    if source in ("dataset2", "euro_small"):
         result["totals"] = photo_totals(dataset.paths, y_true, y_pred)
     return result
 
@@ -142,19 +144,26 @@ def main():
             "dataset2_val": evaluate_split(model, config, "dataset2", "val", out_dir, device),
             "coins_test": evaluate_split(model, config, "coins", "test", out_dir, device),
         }
+        if crop_roots("euro_small", "test").exists():
+            results["euro_small_test"] = evaluate_split(model, config, "euro_small", "test",
+                                                        out_dir, device)
         (out_dir / "results.json").write_text(json.dumps(results, indent=2))
         d2, coins = results["dataset2_val"], results["coins_test"]
+        euro = results.get("euro_small_test")
         rows.append((name, d2["acc"], d2["macro_f1"], d2["totals"]["exact_total_rate"],
-                     d2["totals"]["mean_abs_error_cent"], coins["acc"], coins["macro_f1"]))
+                     d2["totals"]["mean_abs_error_cent"], coins["acc"], coins["macro_f1"],
+                     euro["acc"] if euro else float("nan"),
+                     euro["macro_f1"] if euro else float("nan"),
+                     euro["totals"]["exact_total_rate"] if euro else float("nan")))
         print(f"\n{name}: recall per class (dataset2 val)")
         print("  " + "  ".join(f"{c}={r:.2f}" for c, r in d2["recall_per_class"].items()))
 
     print(f"\n{'run':24s} | {'d2 acc':>6s} {'d2 F1':>6s} {'exact':>6s} {'MAE ct':>6s} "
-          f"| {'coins acc':>9s} {'coins F1':>8s}")
-    for name, acc, f1, exact, mae, c_acc, c_f1 in rows:
+          f"| {'coins acc':>9s} {'coins F1':>8s} | {'euro acc':>8s} {'euro F1':>7s} "
+          f"{'exact':>6s}")
+    for name, acc, f1, exact, mae, c_acc, c_f1, e_acc, e_f1, e_exact in rows:
         print(f"{name:24s} | {acc:6.3f} {f1:6.3f} {exact:6.2f} {mae:6.1f} "
-              f"| {c_acc:9.3f} {c_f1:8.3f}")
-
+              f"| {c_acc:9.3f} {c_f1:8.3f} | {e_acc:8.3f} {e_f1:7.3f} {e_exact:6.2f}")
 
 if __name__ == "__main__":
     main()
