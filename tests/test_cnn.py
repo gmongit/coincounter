@@ -160,3 +160,15 @@ def test_classify_boxes_swaps_bgr_to_rgb(monkeypatch):
                                            [(0.5, 0.5, 0.4, 0.4, 0.9)])
     assert seen["pixel"] == (0, 0, 255)  # blue ends up in the B channel of RGB
     assert len(results) == 1 and results[0]["class"] in CLASS_NAMES
+
+
+def test_euro_small_class_map_uses_names_not_ids():
+    """Roboflow sorts classes alphabetically; IDs must be remapped by name."""
+    from scripts.prepare_euro_small_crops import class_map
+    names = ['EUR-1-cent', 'EUR-1-euro', 'EUR-10-cent', 'EUR-2-cent',
+             'EUR-2-euro', 'EUR-20-cent', 'EUR-5-cent', 'EUR-50-cent']
+    mapping = class_map(names)
+    assert mapping == {0: "1c", 1: "1e", 2: "10c", 3: "2c",
+                       4: "2e", 5: "20c", 6: "5c", 7: "50c"}
+    with pytest.raises(SystemExit):
+        class_map(names[:-1])  # one class missing

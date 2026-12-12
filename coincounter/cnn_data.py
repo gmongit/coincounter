@@ -39,11 +39,14 @@ def crop_roots(source, split, variant="raw"):
 
     Parameters
     ----------
-    source : {"dataset2", "coins"}
+    source : {"dataset2", "coins", "euro_small"}
         ``"dataset2"`` = crops cut from the Kaggle photos,
-        ``"coins"`` = the ready-made crops of kaa/coins-dataset.
+        ``"coins"`` = the ready-made crops of kaa/coins-dataset,
+        ``"euro_small"`` = crops cut from the Roboflow photos
+        (``scripts/prepare_euro_small_crops.py``).
     split : {"train", "val", "test"}
-        Data split. dataset2 has train/val, coins-dataset has train/test.
+        Data split. dataset2 has train/val, coins-dataset has train/test,
+        euro_small has train/val/test.
     variant : {"raw", "pp"}, optional
         Only for dataset2: crops from raw (``"raw"``) or preprocessed
         (``"pp"``) photos. coins-dataset only exists as raw crops.
@@ -58,6 +61,8 @@ def crop_roots(source, split, variant="raw"):
         return DATA_OUT / "crops" / folder / split
     if source == "coins":
         return DATASETS / "coins-dataset" / "classified" / split
+    if source == "euro_small":
+        return DATA_OUT / "crops" / "euro_small" / split
     raise ValueError(f"unknown source: {source}")
 
 
