@@ -72,3 +72,13 @@ datasets/        # Rohdaten
 data/            # generierte Daten (gitignored)
 runs/            # Trainingsergebnisse (gitignored)
 ```
+
+## Modellgewichte
+
+Die trainierten Modelle liegen nicht im Git, sondern als Dateien an einem GitHub Release:
+
+```powershell
+python -m scripts.download_weights
+```
+
+Legt sie unter `runs/` ab, wo die Pipeline sie sucht. Vorhandene Dateien werden nur mit `--force` ersetzt.
