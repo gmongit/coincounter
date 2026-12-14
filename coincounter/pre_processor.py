@@ -20,17 +20,22 @@ def clahe_l(img: np.ndarray, clip_limit: float = 2.0,
       return cv.cvtColor(cv.merge((l, a, b)), cv.COLOR_LAB2BGR) 
 
 
-def preprocess(img: np.ndarray) -> np.ndarray:
-      """BGR uint8 rein, BGR uint8 raus."""
-      img = white_balance(img)
+def preprocess(img: np.ndarray, wb: bool = True) -> np.ndarray:
+      """BGR uint8 rein, BGR uint8 raus.
+
+      wb: Gray-World-Weißabgleich anwenden. Auf dataset2 verschlechtert er die
+      Kupfer/Gold-Trennung (siehe scripts/eval_color.py), daher abschaltbar.
+      """
+      if wb:
+            img = white_balance(img)
       img = clahe_l(img)
       return img
 
 
-def load_image(path) -> np.ndarray:
+def load_image(path, wb: bool = True) -> np.ndarray:
       img = cv.imread(str(path))
       if img is None:
           raise FileNotFoundError(path)
-      return preprocess(img)
+      return preprocess(img, wb=wb)
 
     
