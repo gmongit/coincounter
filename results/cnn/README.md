@@ -19,3 +19,5 @@ Pro Lauf:
 - `confusion_*.png`: Verwechslungsmatrizen pro Testset
 
 `e5_resnet_all3` ist das aktuelle finale Modell.
+
+AI decleration: Datenzusammenfassung, Grafiken, etc. von CLAUDE

@@ -18,8 +18,8 @@ Usage (from the project root, after ``python -m scripts.prepare_dataset2``)::
 Project : coincounter - Digital Image Processing group assignment (WS 2026)
 Author  : Simen Cherubin
 Date    : 2026-12-11
-AI usage: written with the assistance of the AI assistant Claude (Anthropic),
-          reviewed and tested by the author.
+AI usage: implementation and debugging assisted by Claude (Anthropic);
+          design decisions, review and testing by the author.
 """
 import argparse
 import shutil

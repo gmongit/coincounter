@@ -2,14 +2,13 @@
 
 The structure follows the PyTorch training loop from the lecture
 (``train()`` / ``evaluate()`` with ``model.train()`` / ``model.eval()``):
-forward pass -> loss -> ``backward()`` -> optimiser step (lecture book
-pp. 14-15).
+forward pass -> loss -> ``backward()`` -> optimiser step
 
 Project : coincounter - Digital Image Processing group assignment (WS 2026)
 Author  : Simen Cherubin
 Date    : 2026-12-11
-AI usage: written with the assistance of the AI assistant Claude (Anthropic),
-          reviewed and tested by the author.
+AI usage: implementation and debugging assisted by Claude (Anthropic);
+          design decisions, review and testing by the author.
 """
 import json
 import time
@@ -205,6 +204,7 @@ def fit(model, train_loader, val_loader, criterion, optimizer, device, epochs,
     return history
 
 
+# completely AI
 def plot_history(history, path, phase_boundary=None):
     """Save learning curves (loss and macro-F1 per epoch) as an image.
 

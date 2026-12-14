@@ -7,8 +7,8 @@ or ``datasets/coins-dataset/classified/train/2e/...``.
 Project : coincounter - Digital Image Processing group assignment (WS 2026)
 Author  : Simen Cherubin
 Date    : 2026-12-11
-AI usage: written with the assistance of the AI assistant Claude (Anthropic),
-          reviewed and tested by the author.
+AI usage: implementation and debugging assisted by Claude (Anthropic);
+          design decisions, review and testing by the author.
 """
 from collections import Counter
 from pathlib import Path
@@ -147,7 +147,7 @@ class CoinCropDataset(Dataset):
         if not self.paths:
             raise ValueError(f"no images found in {roots}")
 
-        # The data set is small (< 2000 crops), so loading everything once
+        # The data set is small (< 11,000 crops), so loading everything once
         # avoids reading the same JPEG from disk in every epoch.
         self.images = [Image.open(p).convert("RGB") for p in self.paths]
 

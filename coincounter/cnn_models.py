@@ -3,15 +3,13 @@
 Two variants are compared:
 
 * ``SmallCNN``  - a small VGG-style network trained from scratch
-  (lecture book pp. 49-51, 57).
 * ResNet-18     - pre-trained on ImageNet, re-used via transfer learning
-  (lecture book pp. 57-62, 65-68).
 
 Project : coincounter - Digital Image Processing group assignment (WS 2026)
 Author  : Simen Cherubin
 Date    : 2026-12-11
-AI usage: written with the assistance of the AI assistant Claude (Anthropic),
-          reviewed and tested by the author.
+AI usage: implementation and debugging assisted by Claude (Anthropic);
+          design decisions, review and testing by the author.
 """
 import torch
 from torch import nn
