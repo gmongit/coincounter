@@ -13,3 +13,4 @@ scikit-learn         # Metriken, Confusion Matrix, Splits
 pyyaml
 tqdm
 ipykernel            # Notebooks in VS Code / Jupyter
+pytest               # Unit-Tests (tests/)

@@ -1,0 +1,34 @@
+{
+  "model": "resnet18",
+  "train_sources": [
+    "dataset2",
+    "coins",
+    "euro_small"
+  ],
+  "val_sources": [
+    "dataset2",
+    "euro_small"
+  ],
+  "variant": "raw",
+  "img_size": 160,
+  "epochs": 60,
+  "freeze_epochs": 5,
+  "batch_size": 32,
+  "lr": 0.001,
+  "weight_decay": 0.0001,
+  "patience": 12,
+  "no_class_weights": false,
+  "workers": 4,
+  "seed": 42,
+  "name": "e5_resnet_all3",
+  "class_weights": [
+    0.9088441729545593,
+    0.8369582295417786,
+    0.7601878643035889,
+    0.7597005367279053,
+    1.0120689868927002,
+    1.302343726158142,
+    1.0190308094024658,
+    1.400866150856018
+  ]
+}
