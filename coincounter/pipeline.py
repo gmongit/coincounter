@@ -7,6 +7,7 @@ Detektor und Klassifikator sind austauschbare Funktionen:
 Varianten (siehe VARIANTS):
     A  klassische Detektion + eigene Merkmale (Farbe, Größe)
     B  YOLO 1 Klasse        + CNN
+    B2 wie B, ein Entscheidungsbaum verwirft Treffer ohne runden Münzrand (coin_filter.py)
     C  YOLO 8 Klassen, kein eigener Klassifikator nötig
 """
 import warnings
@@ -26,6 +27,7 @@ CNN_WEIGHTS = ROOT / "runs" / "cnn" / "e5_resnet_all3" / "best.pt"
 VARIANTS = {
     "A": ("classic", "features"),
     "B": ("yolo", "cnn"),
+    "B2": ("yolo_tree", "cnn"),
     "C": ("yolo8", "none"),
 }
 
@@ -107,6 +109,13 @@ def make_yolo_detector(weights, conf=0.25):
     return detect
 
 
+def make_filtered_detector(detect):
+    """Detektor + Entscheidungsbaum gegen falsche Treffer auf Mustern."""
+    from coincounter.coin_filter import filter_coins, load_tree
+    tree = load_tree()
+    return lambda img: filter_coins(img, detect(img), tree)
+
+
 # --- Klassifikatoren ----------------------------------------------------------------------------
 
 def make_cnn_classifier(weights, pre="none"):
@@ -153,6 +162,8 @@ class Pipeline:
             self.detect = make_classic_detector()
         elif detector == "yolo":
             self.detect = make_yolo_detector(yolo_weights or YOLO_COIN_WEIGHTS, conf)
+        elif detector == "yolo_tree":
+            self.detect = make_filtered_detector(make_yolo_detector(yolo_weights or YOLO_COIN_WEIGHTS, conf))
         elif detector == "yolo8":
             self.detect = make_yolo_detector(yolo_weights or YOLO_8_WEIGHTS, conf)
         else:

@@ -88,6 +88,16 @@ data/            # generierte Daten (gitignored)
 runs/            # Trainingsergebnisse (gitignored)
 ```
 
+## Entscheidungsbaum gegen falsche Treffer (Variante B2)
+
+YOLO hält Muster wie die Rauten von gestepptem Leder teilweise für Münzen. Variante `B2` prüft jede Detektion mit
+einem kleinen Entscheidungsbaum (runder Rand, Farbabstand zur Umgebung), sonst ist sie gleich wie `B`:
+
+```powershell
+python -m scripts.count_coins <Bild/Ordner> --variant B2
+python -m scripts.fit_coin_filter     # Baum neu lernen (nur dataset2 train) -> coincounter/coin_filter_tree.json
+```
+
 ## Modellgewichte
 
 Die trainierten Modelle liegen nicht im Git, sondern als Dateien an einem GitHub Release:

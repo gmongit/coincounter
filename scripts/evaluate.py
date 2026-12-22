@@ -1,9 +1,9 @@
 """Vergleicht mehrere Systeme auf denselben gelabelten Fotos.
 
-System = A, B, C  oder  <detektor>[+<klassifikator>], z. B. classic, yolo, yolo8, classic+cnn
+System = A, B, B2, C  oder  <detektor>[+<klassifikator>], z. B. classic, yolo, yolo8, classic+cnn
 
 Aufruf (aus dem Projekt-Root):
-    python -m scripts.evaluate                                  # A B C auf dataset2 val
+    python -m scripts.evaluate                                  # A B B2 C auf dataset2 val
     python -m scripts.evaluate --systems classic yolo classic+cnn C
     python -m scripts.evaluate --images datasets/<test>/images  # Labels in datasets/<test>/labels
 
@@ -23,7 +23,7 @@ from coincounter.evaluation import evaluate_photo, read_labels, summarize
 from coincounter.pipeline import PREPROCESSING, VARIANTS, Pipeline
 from scripts.count_coins import find_images
 
-DETECTORS = ["classic", "yolo", "yolo8"]
+DETECTORS = ["classic", "yolo", "yolo_tree", "yolo8"]
 CLASSIFIERS = ["none", "features", "cnn"]
 PHOTO_FIELDS = ["name", "tp", "fp", "fn", "misclassified", "true_cent", "pred_cent"]
 
@@ -89,13 +89,13 @@ def print_confusions(results):
 
 def main():
     ap = argparse.ArgumentParser(description="Varianten auf gelabelten Fotos vergleichen")
-    ap.add_argument("--systems", nargs="+", default=list(VARIANTS), help="A B C oder detektor[+klassifikator]")
+    ap.add_argument("--systems", nargs="+", default=list(VARIANTS), help="A B B2 C oder detektor[+klassifikator]")
     ap.add_argument("--images", type=Path, default=DATASETS / "dataset2" / "val.txt", help="Ordner, Bild oder .txt-Liste")
     ap.add_argument("--labels", type=Path, help="Standard: Ordner 'labels' neben dem Bilderordner")
     ap.add_argument("--iou", type=float, default=0.5, help="ab dieser Überlappung gilt eine Münze als gefunden")
     ap.add_argument("--pre", choices=PREPROCESSING, default="none")
     ap.add_argument("--conf", type=float, default=0.25, help="minimale YOLO-Konfidenz")
-    ap.add_argument("--yolo-weights", type=Path, help="gilt für Detektor yolo")
+    ap.add_argument("--yolo-weights", type=Path, help="gilt für Detektor yolo und yolo_tree")
     ap.add_argument("--yolo8-weights", type=Path, help="gilt für Detektor yolo8")
     ap.add_argument("--cnn-weights", type=Path)
     ap.add_argument("--name", default="val", help="Ausgabeordner unter runs/eval/")
