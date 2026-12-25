@@ -18,7 +18,7 @@ from PIL import Image
 
 from coincounter.cnn_data import build_transforms
 from coincounter.constants import CLASS_NAMES, CLASS_VALUES_CENT
-from scripts.prepare_dataset2 import square_crop
+from coincounter.crops import square_crop
 
 
 def read_box_file(path):

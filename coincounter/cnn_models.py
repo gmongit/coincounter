@@ -189,7 +189,8 @@ def load_checkpoint(path, device="cpu"):
     config : dict
         Training configuration stored with the weights.
     """
-    checkpoint = torch.load(path, map_location=device, weights_only=False)
+    # weights_only: unpickle tensors and plain Python types only, never run code from the file
+    checkpoint = torch.load(path, map_location=device, weights_only=True)
     config = checkpoint["config"]
     model = build_model(config["model"], pretrained=False)
     model.load_state_dict(checkpoint["state_dict"])
