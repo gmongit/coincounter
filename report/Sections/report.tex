@@ -1,0 +1,485 @@
+\section{Introduction}
+
+Counting coins is a typical task of image processing: the objects are simple in shape, but differ only in details such as size, colour and embossing. The goal of this project is to determine the total value of all Euro coins in one photo taken with a smartphone. The photo is taken under uncontrolled conditions, i.e.\ with different light, background and viewing angle.
+
+The task splits into two sub-problems: detection (where is each coin?) and classification (which of the eight denominations is it?). Classification is harder than it seems, as three coins each share the same alloy and thus the same colour (1, 2 and 5~cent: copper-plated steel; 10, 20 and 50~cent: Nordic gold), their diameters within a group differ by only \SI{2}{\mm} to \SI{2.5}{\mm}, and each member state mints its own design on the head side \cite{ECB_Coins}.
+
+Two approaches are established for such tasks. Classical image processing finds circles with the Hough transform \cite{Duda1972, Yuen1990} and classifies them with hand-crafted features such as colour and size \cite{Gonzalez2018}. Deep learning uses CNN detectors such as YOLO \cite{Redmon2016}, which learn detection and classification from labelled examples; public datasets with labelled Euro coins exist for both detection \cite{DS_kaggle, DS_roboflow} and classification \cite{DS_coins}. These datasets are, however, each recorded under few, uniform conditions, so it remains open how well models trained on them transfer to new photos.
+
+The project compares classical image processing with deep learning on this task. The research question is: \emph{Which combination of detector and classifier determines the total value most reliably on photos that are independent of the training data, and where does each approach fail?} This requires (i) three complete pipelines with a common output format, (ii) a shared evaluation of detection, classification and total value and (iii) an own, labelled test set with documented recording conditions.
+
+\subsection{Fundamentals}
+
+\subsubsection{Circle Detection with the Hough Transform}
+
+A coin seen from above appears as a circle with the centre $(x_0, y_0)$ and the radius $r$ in pixels:
+\begin{equation}
+(x - x_0)^2 + (y - y_0)^2 = r^2
+\label{eq:circle}
+\end{equation}
+The Hough transform lets every edge pixel vote for all circles passing through it; maxima in the accumulator over $(x_0, y_0, r)$ are circle candidates \cite{Duda1972}. The gradient variant only votes along the gradient direction of each edge pixel, which reduces the effort considerably \cite{Yuen1990}. OpenCV provides this as \texttt{HOUGH\_GRADIENT} and a refined version \texttt{HOUGH\_GRADIENT\_ALT}, whose threshold is a circle quality between 0 and 1 \cite{Bradski2000}. Edges are found with the Canny detector \cite{Gonzalez2018}.
+
+\subsubsection{Colour Space and Preprocessing}
+
+The CIELAB colour space separates the lightness $L^*$ from the two colour axes $a^*$ (green--red) and $b^*$ (blue--yellow) \cite{Gonzalez2018}. Copper lies at a higher $a^*$, Nordic gold at a higher $b^*$, and the silver-coloured parts of the 1 and 2~Euro coins close to the grey axis $a^* = b^* = 0$.
+
+Two preprocessing steps are investigated. The Gray-World white balance assumes that the mean colour of a scene is grey and scales each channel $c \in \{R, G, B\}$ with the gain \cite{Buchsbaum1980}
+\begin{equation}
+g_c = \frac{\bar{\mu}}{\mu_c}, \qquad \bar{\mu} = \frac{1}{3}\left(\mu_R + \mu_G + \mu_B\right)
+\label{eq:grayworld}
+\end{equation}
+with the mean value $\mu_c$ of channel $c$ over the image. Contrast-limited adaptive histogram equalisation (CLAHE) equalises the histogram in tiles and limits the contrast gain by a clip limit \cite{Zuiderveld1994}; applied to $L^*$ only, it does not change $a^*$ and $b^*$.
+
+\subsubsection{Deep Learning Detectors and Classifiers}
+
+YOLO detects objects in a single pass of a convolutional neural network (CNN), which predicts boxes, confidences and class probabilities on a grid \cite{Redmon2016}. Here, the version YOLO11n of the Ultralytics library is used, pre-trained on the COCO dataset \cite{Ultralytics2024}. ResNet-18 is an 18-layer CNN with residual connections \cite{He2016}; pre-trained on ImageNet \cite{Deng2009}, it is adapted to the eight coin classes by replacing the last layer (transfer learning).
+
+\subsubsection{Evaluation Metrics}
+
+A detection is a true positive (TP) if its box overlaps an unmatched label box with an intersection over union of at least 0.5 \cite{Everingham2010}:
+\begin{equation}
+\mathrm{IoU} = \frac{|B_{\mathrm{p}} \cap B_{\mathrm{l}}|}{|B_{\mathrm{p}} \cup B_{\mathrm{l}}|} \ge 0.5
+\label{eq:iou}
+\end{equation}
+with the predicted box $B_{\mathrm{p}}$ and the label box $B_{\mathrm{l}}$. Unmatched detections are false positives (FP), unmatched labels false negatives (FN). From the counts follow
+\begin{equation}
+P = \frac{N_{\mathrm{TP}}}{N_{\mathrm{TP}} + N_{\mathrm{FP}}}, \qquad
+R = \frac{N_{\mathrm{TP}}}{N_{\mathrm{TP}} + N_{\mathrm{FN}}}, \qquad
+F_1 = \frac{2 N_{\mathrm{TP}}}{2 N_{\mathrm{TP}} + N_{\mathrm{FP}} + N_{\mathrm{FN}}}
+\label{eq:prf}
+\end{equation}
+with the precision $P$, the recall $R$ and the $F_1$ score. The class accuracy $A$ is the share of correctly classified coins among the true positives, so it rates the classifier independently of the detector. For the total value, the error per photo $e_j = V_{\mathrm{p},j} - V_{\mathrm{l},j}$ in cent between the predicted value $V_{\mathrm{p},j}$ and the labelled value $V_{\mathrm{l},j}$ of photo $j$ gives
+\begin{equation}
+\mathrm{MAE} = \frac{1}{N} \sum_{j=1}^{N} |e_j|, \qquad \mathrm{bias} = \frac{1}{N} \sum_{j=1}^{N} e_j
+\label{eq:mae}
+\end{equation}
+over $N$ photos, and the exact rate $E$ is the share of photos with $e_j = 0$.
+
+\section{Materials and Methods}
+
+\subsection{Data, Hardware and Software}
+
+Table~\ref{tab:datasets} lists the datasets. The public datasets are used for training and validation only; the own test set is used once, at the end, for the comparison of the variants A, B, C and classical + CNN, and a second time for the later extension B2 (Section~\ref{sec:tree}).
+
+\begin{table}[H]
+\centering
+\caption{Datasets used for training, validation and testing.}
+\label{tab:datasets}
+\small
+\begin{tabular}{p{3.2cm}p{4.6cm}p{4.4cm}}
+\toprule
+Dataset & Content & Use \\
+\midrule
+dataset2 \cite{DS_kaggle} & 150 photos, $960 \times 720$~px, 336 coins with boxes & YOLO training (120 photos), validation (30 photos, 73 coins), CNN crops \\
+coins-dataset \cite{DS_coins} & single-coin crops, 1291 train / 1539 test & CNN training and test \\
+euro\_small \cite{DS_roboflow} & 1579 photos, $512 \times 512$~px, with boxes & CNN crops (own split kept) \\
+own test set & 67 photos, $1024 \times 768$~px, 527 coins & final test \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The class IDs of dataset2 are not documented and are reconstructed from single-coin photos and checked on all crops. The class IDs of euro\_small are sorted alphabetically and are mapped to the own order by their names.
+
+The software is written in Python 3.13 with OpenCV 5.1 \cite{Bradski2000}, NumPy 2.5, PyTorch 2.15, torchvision 0.29 and Ultralytics 8.4 \cite{Ultralytics2024}. YOLO is trained on the CPU of a laptop without GPU. The code, the evaluation results and a download script for the trained weights are kept in a shared Git repository.
+
+\subsection{Overview of the Pipelines}
+
+Figure~\ref{fig:pipelines} shows the three variants. All of them deliver one line \texttt{cls cx cy w h conf} per coin (class, normalised box, confidence), so all run through the same evaluation, and detectors and classifiers can be combined freely. The combination of classical detection and CNN is evaluated as a fourth system.
+
+\begin{figure}[H]
+\centering
+\tikzset{
+    box/.style={draw, rounded corners=1pt, minimum height=9mm, minimum width=24mm, align=center, font=\footnotesize},
+    lab/.style={font=\footnotesize\bfseries},
+}
+\begin{tikzpicture}[>=Stealth]
+    \node[box] (in) at (0,0) {Photo\\(BGR)};
+    \node[lab] at (2.3,1.55) {A};
+    \node[box] (a1) at (4.0,1.5) {Hough circles +\\edge support};
+    \node[box] (a2) at (7.3,1.5) {colour + size\\model};
+    \node[lab] at (2.3,0.05) {B};
+    \node[box] (b1) at (4.0,0) {YOLO11n\\1 class};
+    \node[box] (b2) at (7.3,0) {ResNet-18\\on square crops};
+    \node[lab] at (2.3,-1.45) {C};
+    \node[box, minimum width=57mm] (c1) at (5.65,-1.5) {YOLO11n, 8 classes (box + class)};
+    \node[box] (sum) at (10.6,0) {Sum of\\values};
+    \draw[->] (in.east) -- ++(0.4,0) |- (a1.west);
+    \draw[->] (in.east) -- (b1.west);
+    \draw[->] (in.east) -- ++(0.4,0) |- (c1.west);
+    \draw[->] (a1) -- (a2);
+    \draw[->] (b1) -- (b2);
+    \draw[->] (a2.east) -- ++(0.6,0) |- (sum.west);
+    \draw[->] (b2.east) -- (sum.west);
+    \draw[->] (c1.east) -- ++(0.95,0) |- (sum.west);
+    \draw[->, dashed] (a1.south east) -- node[right, font=\scriptsize, pos=0.35] {classical + CNN} (b2.north west);
+\end{tikzpicture}
+\caption{Overview of the three pipelines and the combined system.}
+\label{fig:pipelines}
+\end{figure}
+
+\subsection{Variant A: Classical Detection and Feature Classifier}
+
+\paragraph{Detection.} The photo is scaled to a longer side of \SI{960}{px}, converted to grey, enhanced with CLAHE (clip limit 2, $8 \times 8$ tiles) and smoothed with a $7 \times 7$ median filter. \texttt{HOUGH\_GRADIENT\_ALT} delivers circle candidates in a wide radius range of \SI{35}{px} to \SI{135}{px}. As a wide range also yields many false circles (e.g.\ the inner ring of bimetal coins or the grid of a checkered paper), each candidate is checked: its confidence $c$ is the share of the $n = 180$ sample points on the circle for which a Canny edge with a radial gradient lies within $\pm 3$~px (Listing~\ref{lst:edge}). Candidates with $c < 0.3$ are discarded, and of two overlapping circles, the one with the larger $c \cdot r$ is kept, so the outer edge wins against the inner ring. Figure~\ref{fig:classic_steps} shows the steps.
+
+\begin{lstlisting}[style=py, caption={Edge support of a circle candidate (\texttt{classic\_detect.py}, shortened).}, label={lst:edge}]
+t = np.linspace(0, 2 * np.pi, n, endpoint=False)
+cos, sin = np.cos(t), np.sin(t)
+dr = np.arange(-tol, tol + 1)[:, None]       # edge may lie tol px beside the circle
+for x, y, r in circles:
+    px = np.round(x + (r + dr) * cos).astype(int).clip(0, W - 1)
+    py = np.round(y + (r + dr) * sin).astype(int).clip(0, H - 1)
+    dx, dy = gx[py, px], gy[py, px]           # Sobel gradient
+    radial = np.abs(dx * cos + dy * sin) > 0.9 * np.hypot(dx, dy)
+    support.append(float((edges[py, px] & radial).any(axis=0).mean()))
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{Grafiken/Bilder/classic_steps.jpg}
+\caption{Classical detection on a test photo: input, Canny edges, Hough candidates (red: discarded) and result with edge support $c$.}
+\label{fig:classic_steps}
+\end{figure}
+
+\paragraph{Colour features.} For each coin, the medians of $a^*$ and $b^*$ are taken in the centre ($\rho < 0.6$) and in the outer ring ($0.8 < \rho < 0.93$), with the distance from the centre relative to the radius $\rho$ (Figure~\ref{fig:features}). The difference between centre and ring identifies the bimetal coins. Each class $k$ is described by a normal distribution of the feature vector $\boldsymbol{x} \in \mathbb{R}^4$ with the log-likelihood
+\begin{equation}
+\ell_k^{\mathrm{col}}(\boldsymbol{x}) = -\frac{1}{2} (\boldsymbol{x} - \boldsymbol{\mu}_k)^{\mathsf{T}} \boldsymbol{\Sigma}_k^{-1} (\boldsymbol{x} - \boldsymbol{\mu}_k) - \frac{1}{2} \ln \det \boldsymbol{\Sigma}_k, \qquad \boldsymbol{\Sigma}_k = (1 - \lambda) \boldsymbol{S}_k + \lambda \boldsymbol{S}
+\label{eq:gauss}
+\end{equation}
+with the class mean $\boldsymbol{\mu}_k$, the class covariance $\boldsymbol{S}_k$, the pooled covariance $\boldsymbol{S}$ of all classes and the shrinkage $\lambda = 0.5$, which stabilises the estimate for the few examples per class. The model is fitted on the training split of dataset2.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{Grafiken/Bilder/features.jpg}
+\caption{Measurement regions of the colour features: centre (orange) and outer ring (blue).}
+\label{fig:features}
+\end{figure}
+
+\paragraph{Size.} The scale $s$ in px/mm is unknown, but equal for all coins of one photo. The measured diameter $d_i$ in px of coin $i$ is therefore compared with the official diameter $D_k$ in mm \cite{ECB_Coins} on a logarithmic scale:
+\begin{equation}
+z_{ik} = \frac{\ln d_i - \ln s - t \cdot y_i - \ln D_k}{\sigma_d}
+\label{eq:size}
+\end{equation}
+with the vertical position $y_i$ of the coin relative to the image height (centred), the tilt $t$, which lets the scale increase towards the lower edge of angled photos, and the relative diameter spread $\sigma_d = 0.02$. The scale and tilt are found by a grid search that maximises the probability of all coins of the photo together (Listing~\ref{lst:size}); the size term is limited to $-6$ so that one outlier cannot dominate the photo. For a single coin, no size comparison is possible, and only the colour decides. $\sigma_d$, $\lambda$, the tilt prior $\sigma_t = 0.3$ and the limit are chosen by cross-validation on the training split of dataset2.
+
+\begin{lstlisting}[style=py, caption={Joint scale search over all coins of a photo (\texttt{feature\_classifier.py}).}, label={lst:size}]
+d = np.log(diameters)                      # px, one per coin
+y = y - np.mean(y)                         # vertical position, centred
+scales = np.linspace(d.min() - np.log(30), d.max() - np.log(15), 240)[:, None, None, None]
+tilts = np.linspace(0, 1, 21)[None, :, None, None]
+# axes: scale, tilt, coin, class
+z = (d[:, None] - scales - tilts * y[:, None] - np.log(DIAMETERS)) / SIZE_SIGMA
+total = loglik + np.maximum(-0.5 * z**2, MIN_SIZE_LOGLIK)
+score = np.logaddexp.reduce(total, axis=3).sum(axis=2) - 0.5 * (tilts[..., 0, 0] / TILT_SIGMA) ** 2
+s, t = np.unravel_index(score.argmax(), score.shape)
+return total[s, t]                         # log-likelihood per coin and class
+\end{lstlisting}
+
+\subsection{Variant B: YOLO Detector and CNN Classifier}
+
+\paragraph{Detector.} YOLO11n is fine-tuned on dataset2 with all eight classes merged into one class \enquote{coin} ($640$~px input, batch size 8, at most 60 epochs, early stopping after 15 epochs without improvement, seed 42). As the outline of a coin is symmetric, horizontal and vertical flips are allowed as augmentation. The weights of the epoch with the best validation score are kept (epoch 51).
+
+\paragraph{Classifier.} Each detected box is cut out as a square with a margin of \SI{10}{\percent} (borders filled by reflection) and scaled to $160 \times 160$~px. A ResNet-18 pre-trained on ImageNet is trained on crops of the training splits of all three public datasets. Augmentation covers rotation by $\pm \ang{180}$, shift by \SI{6}{\percent}, scaling by 0.9 to 1.1 and colour jitter (brightness, contrast and saturation $\pm 0.3$, hue $\pm 0.03$); flips are not used, because mirrored digits never occur in real photos. The loss is the class-weighted cross-entropy, optimised with AdamW \cite{Loshchilov2019} (learning rate $10^{-3}$, weight decay $10^{-4}$, batch size 32). In the first 5 epochs, only the new output layer is trained; then the last two residual stages are released with a learning rate of $10^{-4}$. Training stops when the macro-$F_1$ score on the validation crops of dataset2 and euro\_small has not improved for 12 epochs. A first model trained without euro\_small (run e3) is replaced by this model (run e5).
+
+\subsection{Variant C: YOLO with Eight Classes}
+
+The same YOLO11n is trained with the eight coin classes as output (at most 100 epochs, early stopping after 30 epochs). Flips are switched off for the reason given above. The free rotation of Ultralytics is not used either: rotating an axis-parallel box and enclosing it again enlarges its side by up to a factor of $\sqrt{2}$ at \ang{45}, so the label boxes would no longer fit the coins. Instead, an own trainer rotates every training image by a random multiple of \ang{90}, for which the boxes remain exact (Listing~\ref{lst:rot90}, Figure~\ref{fig:rot90}). The best epoch is epoch 63 of 93.
+
+\begin{lstlisting}[style=py, caption={Trainer with exact \ang{90} rotations (\texttt{train\_yolo\_detect.py}).}, label={lst:rot90}]
+class Rot90Trainer(DetectionTrainer):
+    def preprocess_batch(self, batch):
+        batch = super().preprocess_batch(batch)
+        for i, k in enumerate(torch.randint(0, 4, (len(batch["img"]),)).tolist()):
+            batch["img"][i] = torch.rot90(batch["img"][i], k, (1, 2))
+            mask = batch["batch_idx"] == i
+            batch["bboxes"][mask] = rotate_boxes(batch["bboxes"][mask], k)  # (x,y,w,h) -> (y,1-x,h,w)
+        return batch
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{Grafiken/Bilder/rot90.jpg}
+\caption{Augmentation for variant C: rotations by multiples of \ang{90} are used, mirroring is not.}
+\label{fig:rot90}
+\end{figure}
+
+\subsection{Extension B2: Decision Tree against False Detections}
+\label{sec:tree}
+
+The final evaluation shows that the YOLO detector takes the diamonds of quilted leather for coins (Figure~\ref{fig:leather}). As a follow-up, a decision tree \cite{Breiman1984} is placed between the detector and the CNN of variant B; this system is called B2. It decides for each detection whether it is a coin, and each decision can be traced along the path through the tree.
+
+\paragraph{Features.} The surroundings of each box are sampled along the ellipse inscribed in the box, at 72 angles and at relative radii $\rho$ from 0.5 to 1.35 in the CIELAB colour space. For each angle, the strongest edge in the range $0.75 < \rho < 1.2$ is taken as the outline. Six features follow: the \emph{edge strength} (highest mean edge in this range relative to the median over all radii), the \emph{edge spread} (standard deviation of the outline radius over the angles), the share of angles with nearly the same outline radius, the \emph{colour difference} in $(a^*, b^*)$ between the inside and the surroundings, the chroma of the inside and the aspect ratio of the box. For a coin, the outline radius is nearly constant; for a diamond, it varies between corner and side.
+
+\paragraph{Training.} The tree is trained with scikit-learn \cite{Pedregosa2011} on the training split of dataset2 only. Positive examples are the 789 correct YOLO detections, negative examples are 2098 boxes beside the coins: very uncertain YOLO detections (confidence from 0.005) and random background boxes. As dataset2 contains almost only photos from above, each photo is additionally used in two versions tilted artificially by \ang{25} to \ang{55}, which provide positive examples only. The depth is chosen by five-fold cross-validation grouped by photo; a depth of three gives the best balanced accuracy (0.983). Figure~\ref{fig:tree} shows the tree, which uses only three of the six features.
+
+\begin{figure}[H]
+\centering
+\tikzset{
+    dec/.style={draw, rounded corners=1pt, minimum height=9mm, minimum width=27mm, align=center, font=\footnotesize},
+    leaf/.style={draw, fill=black!8, minimum height=7mm, minimum width=15mm, align=center, font=\footnotesize},
+    edg/.style={font=\scriptsize},
+}
+\begin{tikzpicture}[>=Stealth]
+    \node[dec] (r) at (0,0) {edge strength\\$\le 1.31$?};
+    \node[dec] (l) at (-3.2,-1.8) {colour difference\\$\le 9.03$?};
+    \node[dec] (g) at (3.6,-1.8) {colour difference\\$\le 1.44$?};
+    \node[dec] (ll) at (-5.0,-3.6) {edge spread\\$\le 0.110$?};
+    \node[dec] (lg) at (-1.2,-3.6) {edge strength\\$\le 0.99$?};
+    \node[leaf] (gl) at (2.6,-3.6) {no coin};
+    \node[leaf] (gg) at (4.6,-3.6) {coin};
+    \node[leaf] (l1) at (-5.95,-5.2) {coin};
+    \node[leaf] (l2) at (-4.05,-5.2) {no coin};
+    \node[leaf] (l3) at (-2.15,-5.2) {no coin};
+    \node[leaf] (l4) at (-0.25,-5.2) {coin};
+    \foreach \p/\a/\b in {r/l/g, l/ll/lg, g/gl/gg, ll/l1/l2, lg/l3/l4} {
+        \draw[->] (\p) -- node[edg, left=2pt] {yes} (\a);
+        \draw[->] (\p) -- node[edg, right=2pt] {no} (\b);
+    }
+\end{tikzpicture}
+\caption{Decision tree of system B2, learned on the training split of dataset2.}
+\label{fig:tree}
+\end{figure}
+
+\subsection{Own Test Set}
+
+The validation split of dataset2 is used for early stopping and for the choice of models and parameters, so it is not an independent measure. Therefore, an own test set of 67 photos with 527 coins is recorded with smartphones (Figure~\ref{fig:testset}). It covers five backgrounds (light 15, checkered paper 17, quilted leather 24, pink wood 8, light wood 3 photos), photos with flash (19) and at an angle (20), head side (30), tail side (35) and mixed (2), 14 photos with a single coin and 12 photos with foreign coins, which are not labelled. The photos are transferred via a messenger and are therefore JPEG-compressed to $1024 \times 768$~px.
+
+Box proposals are generated with the YOLO and the classical detector; every box is checked and every class is set by hand in an own labelling tool, and the sum of the labels is compared with the counted total value. The variants A, B, C and classical + CNN are evaluated on it once at the end, without any parameter tuned on it; the extension B2 is developed afterwards.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{Grafiken/Bilder/testset.jpg}
+\caption{Examples from the own test set with the recording conditions.}
+\label{fig:testset}
+\end{figure}
+
+\subsection{Evaluation Procedure}
+
+All systems are evaluated with the same script on the raw photos, with a YOLO confidence threshold of 0.25. Detections are matched to labels in the order of decreasing confidence, without regard to the class (Listing~\ref{lst:match}); detection and classification errors are thus counted separately, and the metrics of Equations (\ref{eq:prf}) and (\ref{eq:mae}) are computed. For the exact rate, a \SI{95}{\percent} confidence interval is given with the Wilson score interval \cite{Wilson1927}, as the test set is small.
+
+\begin{lstlisting}[style=py, caption={Greedy matching of detections and labels (\texttt{evaluation.py}).}, label={lst:match}]
+open_labels = list(labels)
+pairs, false_pos = [], []
+for pred in sorted(preds, key=lambda c: -c.conf):
+    best = max(range(len(open_labels)), key=lambda i: iou(pred, open_labels[i]), default=None)
+    if best is not None and iou(pred, open_labels[best]) >= min_iou:
+        pairs.append((pred, open_labels.pop(best)))   # true positive
+    else:
+        false_pos.append(pred)
+return pairs, false_pos, open_labels                  # remaining labels = missed coins
+\end{lstlisting}
+
+To decide on the preprocessing, the colour separation between copper and Nordic gold coins is measured on all 336 coins of dataset2 with the mean $(a^*, b^*)$ in the coin centre:
+\begin{equation}
+S = \frac{\| \bar{\boldsymbol{c}}_{\mathrm{Cu}} - \bar{\boldsymbol{c}}_{\mathrm{Au}} \|}{\sqrt{\frac{1}{2}\left(\operatorname{tr} \boldsymbol{S}_{\mathrm{Cu}} + \operatorname{tr} \boldsymbol{S}_{\mathrm{Au}}\right)}}
+\label{eq:separation}
+\end{equation}
+with the group means $\bar{\boldsymbol{c}}$ of the colour vectors and the group covariances $\boldsymbol{S}$; a larger $S$ means a better separation. In addition, all variants are evaluated on the validation split with each preprocessing.
+
+\section{Results}
+
+\subsection{Preprocessing}
+
+Table~\ref{tab:pre} shows the colour separation and the exact rate on the validation split for each preprocessing.
+
+\begin{table}[H]
+\centering
+\caption{Colour separation (Equation (\ref{eq:separation}), 336 coins) and exact rate on the validation split (30 photos) for each preprocessing.}
+\label{tab:pre}
+\small
+\begin{tabular}{lcccc}
+\toprule
+Preprocessing & $S$ & $E_{\mathrm{A}}$ / \% & $E_{\mathrm{B}}$ / \% & $E_{\mathrm{C}}$ / \% \\
+\midrule
+none & 1.35 & 60 & 97 & 83 \\
+CLAHE on $L^*$ & 1.35 & 50 & 97 & 47 \\
+white balance & 0.84 & -- & -- & -- \\
+white balance + CLAHE & 0.85 & 30 & 97 & 50 \\
+white balance, background only & 0.79 & -- & -- & -- \\
+white balance per coin crop & 0.27 & -- & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+No preprocessing improves the separation or a variant. Without white balance, copper lies at $(a^*, b^*) = (15.9, 18.9)$ and Nordic gold at $(5.5, 25.0)$; with white balance, copper moves to $(13.4, 16.8)$, i.e.\ towards grey. All further results are obtained on the raw photos.
+
+\subsection{Validation and Test Set}
+
+Table~\ref{tab:val} shows the results on the validation split, Table~\ref{tab:test} the final results on the test set.
+
+\begin{table}[H]
+\centering
+\caption{Results on the validation split of dataset2 (30 photos, 73 coins).}
+\label{tab:val}
+\small
+\begin{tabular}{lcccccc}
+\toprule
+Variant & $P$ & $R$ & $A$ / \% & $E$ / \% & MAE / ct & bias / ct \\
+\midrule
+A & 1.00 & 0.99 & 75.0 & 60 & 8.7 & $-5.3$ \\
+B & 0.99 & 1.00 & 100.0 & 97 & 0.1 & $+0.1$ \\
+C & 0.99 & 1.00 & 94.5 & 83 & 7.4 & $+7.4$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Final results on the own test set (67 photos, 527 coins), exact rate with \SI{95}{\percent} confidence interval.}
+\label{tab:test}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccccccccc}
+\toprule
+System & $N_{\mathrm{FP}}$ & $N_{\mathrm{FN}}$ & $P$ & $R$ & $A$ / \% & $E$ / \% & $E$, \SI{95}{\percent} CI / \% & MAE / ct & bias / ct \\
+\midrule
+A & 24 & 73 & 0.95 & 0.86 & 67 & 13 & 7\dots24 & 53 & $-11$ \\
+B & 55 & 0 & 0.91 & 1.00 & 79 & 36 & 25\dots48 & 76 & $+65$ \\
+C & 32 & 7 & 0.94 & 0.99 & 45 & 9 & 4\dots18 & 75 & $+34$ \\
+classical + CNN & 24 & 73 & 0.95 & 0.86 & 82 & 34 & 24\dots46 & 64 & $+3$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+YOLO finds all or nearly all coins ($R = 0.99$ to $1.00$), the classical detector \SI{86}{\percent}. The class accuracy drops for every variant compared with the validation split, most strongly for C (\SI{94.5}{\percent} to \SI{45}{\percent}). The median absolute error per photo is \SI{25}{ct} (A), \SI{26}{ct} (B), \SI{37}{ct} (C) and \SI{20}{ct} (classical + CNN), clearly below the MAE; the largest single errors are $+\SI{796}{ct}$ (B) and $+\SI{787}{ct}$ (C).
+
+Figure~\ref{fig:confusion} shows the confusion matrices. The most frequent confusions are 2c $\rightarrow$ 5c (49) and 50c $\rightarrow$ 20c (41) for C, 10c $\rightarrow$ 50c (21) and 20c $\rightarrow$ 50c (19) for B, and 5c $\rightarrow$ 20c (15) for A. The 1 and 2~Euro coins are recognised by all variants with a recall of 0.78 to 1.00.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{Grafiken/figures/confusion_testset.pdf}
+\caption{Confusion matrices of all systems on the test set (matched coins only; numbers: coin count, shading: share of the true class).}
+\label{fig:confusion}
+\end{figure}
+
+\subsection{Influence of the Recording Conditions}
+
+Table~\ref{tab:conditions} breaks down the test set by recording conditions. The recall of the one-class YOLO detector (B) is 1.00 in every group, that of C 0.95 to 1.00; both are therefore not listed.
+
+\begin{table}[H]
+\centering
+\caption{Recall of the classical detector, class accuracy and exact rate by recording condition on the test set.}
+\label{tab:conditions}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccccccc}
+\toprule
+Condition & Photos & $R$ classical & $A_{\mathrm{A}}$ / \% & $A_{\mathrm{B}}$ / \% & $A_{\mathrm{C}}$ / \% & $E_{\mathrm{B}}$ / \% & $E_{\mathrm{A+CNN}}$ / \% \\
+\midrule
+from above & 47 & 0.97 & 74 & 82 & 45 & 47 & 49 \\
+angled & 20 & 0.67 & 49 & 74 & 45 & 10 & 0 \\
+\midrule
+tail side & 35 & 0.85 & 66 & 92 & 50 & 60 & 60 \\
+head side & 30 & 0.88 & 67 & 70 & 43 & 10 & 7 \\
+\midrule
+with flash & 19 & 0.88 & 80 & 80 & 46 & 21 & 26 \\
+without flash & 48 & 0.85 & 61 & 79 & 44 & 42 & 38 \\
+\midrule
+single coin & 14 & 1.00 & 29 & 100 & 50 & 100 & 100 \\
+with foreign coins & 12 & 0.94 & 68 & 78 & 37 & 0 & 0 \\
+\midrule
+leather & 24 & 0.87 & 67 & 84 & 48 & 50 & 58 \\
+checkered & 17 & 0.93 & 68 & 76 & 40 & 18 & 18 \\
+light & 15 & 0.79 & 59 & 84 & 54 & 40 & 40 \\
+pink wood & 8 & 0.81 & 69 & 69 & 49 & 38 & 0 \\
+light wood & 3 & 0.80 & 75 & 82 & 28 & 0 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Of the 55 false detections of B, 32 lie on the leather background, 23 of them in three photos (Figure~\ref{fig:leather}); 21 false detections occur in the photos with foreign coins. All 14 photos with a single coin are counted exactly by the CNN, but only 4 by variant A. No system counts any photo with foreign coins exactly.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.6\textwidth]{Grafiken/Bilder/leather_fp.jpg}
+\caption{False detections of the YOLO detector on quilted leather (red, with confidence) next to correct detections (green).}
+\label{fig:leather}
+\end{figure}
+
+\subsection{Decision Tree against False Detections}
+
+Table~\ref{tab:tree} compares B with the extension B2 (Section~\ref{sec:tree}) on the test set. The tree removes 30 of the 55 false detections and discards one of the 527 coins, a dark, strongly angled one. On the validation split, it removes the only false detection and discards no coin.
+
+\begin{table}[H]
+\centering
+\caption{Variant B without and with the decision tree (B2) on the own test set (67 photos, 527 coins).}
+\label{tab:tree}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccccccccc}
+\toprule
+System & $N_{\mathrm{FP}}$ & $N_{\mathrm{FN}}$ & $P$ & $R$ & $A$ / \% & $E$ / \% & $E$, \SI{95}{\percent} CI / \% & MAE / ct & bias / ct \\
+\midrule
+B & 55 & 0 & 0.905 & 1.000 & 79 & 36 & 25\dots48 & 76 & $+65$ \\
+B2 & 25 & 1 & 0.955 & 0.998 & 79 & 39 & 28\dots51 & 49 & $+34$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Of the 34 false detections on background patterns, 28 are removed: 27 of 30 on leather, 1 of 3 on checkered paper and none of 1 on pink wood. Of the 21 detected foreign coins, 19 are kept. The median absolute error per photo falls from \SI{26}{ct} to \SI{9}{ct}. Figure~\ref{fig:treeresult} shows the three photos with the most false detections; their errors change from $+589$, $+796$ and $+\SI{550}{ct}$ to $-13$, $+196$ and \SI{0}{ct}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{Grafiken/Bilder/tree_before_after.jpg}
+\caption{Three photos on quilted leather, evaluated with B (top) and with the decision tree, B2 (bottom).}
+\label{fig:treeresult}
+\end{figure}
+
+\subsection{Sample Calculations}
+
+Precision and recall of variant B follow from Equation (\ref{eq:prf}) with $N_{\mathrm{TP}} = 527$, $N_{\mathrm{FP}} = 55$ and $N_{\mathrm{FN}} = 0$:
+\begin{equation*}
+P = \frac{527}{527 + 55} = 0.905, \qquad R = \frac{527}{527 + 0} = 1.000
+\end{equation*}
+The class accuracy of variant C with 287 misclassified of 520 found coins is $A = (520 - 287) / 520 = 0.448$.
+
+The IoU of Equation (\ref{eq:iou}) is shown for an angled coin, which appears as an ellipse with a label box of $\SI{100}{px} \times \SI{70}{px}$. A centred circle with a diameter of \SI{70}{px} gives
+\begin{equation*}
+\mathrm{IoU} = \frac{\SI{70}{px} \cdot \SI{70}{px}}{\SI{100}{px} \cdot \SI{70}{px}} = \frac{\SI{4900}{\px\squared}}{\SI{7000}{\px\squared}} = 0.70,
+\end{equation*}
+whereas a circle fitted to the short axis with a diameter of \SI{50}{px} gives $\SI{2500}{\px\squared} / \SI{7000}{\px\squared} = 0.36 < 0.5$ and is counted as missed.
+
+For variant B, the errors of the 67 photos add up to $\sum e_j = \SI{4359}{ct}$ and $\sum |e_j| = \SI{5117}{ct}$, so Equation (\ref{eq:mae}) gives
+\begin{equation*}
+\mathrm{bias} = \frac{\SI{4359}{ct}}{67} = \SI{65}{ct}, \qquad \mathrm{MAE} = \frac{\SI{5117}{ct}}{67} = \SI{76}{ct}
+\end{equation*}
+
+The colour separation of Equation (\ref{eq:separation}) on the raw photos follows from the group means $\bar{\boldsymbol{c}}_{\mathrm{Cu}} = (15.9, 18.9)$ of 148 copper coins and $\bar{\boldsymbol{c}}_{\mathrm{Au}} = (5.5, 25.0)$ of 109 Nordic gold coins and the traces $\operatorname{tr} \boldsymbol{S}_{\mathrm{Cu}} = 44.0$ and $\operatorname{tr} \boldsymbol{S}_{\mathrm{Au}} = 116.1$:
+\begin{equation*}
+S = \frac{\sqrt{(15.9 - 5.5)^2 + (18.9 - 25.0)^2}}{\sqrt{\frac{1}{2}(44.0 + 116.1)}} = \frac{12.0}{8.95} = 1.35
+\end{equation*}
+
+The Wilson interval for $k = 24$ exact photos of $N = 67$ ($\hat{p} = 0.358$, $z = 1.96$) is
+\begin{equation*}
+\frac{\hat{p} + \frac{z^2}{2N} \pm z \sqrt{\frac{\hat{p}(1-\hat{p})}{N} + \frac{z^2}{4N^2}}}{1 + \frac{z^2}{N}}
+= \frac{0.358 + 0.029 \pm 1.96 \cdot 0.0604}{1.057} = 0.25 \dots 0.48
+\end{equation*}
+
+For the size model, a 2-euro coin ($D = \SI{25.75}{\mm}$) measured with $d = \SI{120}{px}$ gives the scale $s = d / D = \SI{120}{px} / \SI{25.75}{\mm} = \SI{4.66}{\px\per\mm}$. A 1-euro coin ($D = \SI{23.25}{\mm}$) in the same photo is then expected at $d = \SI{4.66}{\px\per\mm} \cdot \SI{23.25}{\mm} = \SI{108}{px}$; with $\sigma_d = 0.02$, a deviation of \SI{2.2}{px} corresponds to $|z| = 1$ in Equation (\ref{eq:size}).
+
+\section{Discussion}
+
+\paragraph{Validation is far too optimistic.} The most important finding is the gap between Table~\ref{tab:val} and Table~\ref{tab:test}. Variant B drops from \SI{100}{\percent} to \SI{79}{\percent} class accuracy and from \SI{97}{\percent} to \SI{36}{\percent} exact photos, variant C from \SI{94.5}{\percent} to \SI{45}{\percent}. The validation photos come from the same dataset as the training photos: same coins, same backgrounds, same camera. In addition, the validation split is used for early stopping and model choice. The learned models thus partly learn the dataset instead of the coins. The CNN runs confirm this independently: the model e3, trained without euro\_small, reaches only \SI{48}{\percent} accuracy on the euro\_small test split, whereas e5, trained with it, reaches \SI{89}{\percent}. Variant A, with only a few fitted parameters, loses less class accuracy (\SI{75}{\percent} to \SI{67}{\percent}). Without the own test set, the project would have concluded that variant B solves the task almost perfectly.
+
+\paragraph{Why the exact rate is so low.} The exact rate depends strongly on the number of coins per photo: the validation photos contain 2.4 coins on average, the test photos 7.9, and the 53 test photos with more than one coin 9.7. If coin errors were independent, a photo with $n$ coins would be counted exactly with the probability $A^n$; for B, $0.79^{9.7} = 0.10$, whereas 10 of 53 = \SI{19}{\percent} are observed. The \SI{36}{\percent} of B are thus made up of the 14 single-coin photos (all exact) and only 10 of 53 multi-coin photos. The observed rate is higher than the model, because errors cluster in certain photos (angled, head side, leather), while other photos are classified without error. The exact rate is a harsh, but for the user relevant criterion; the median error of 20 to \SI{37}{ct} shows that most photos are close to the true value, while a few outliers of up to \EUR{8} dominate the MAE.
+
+\paragraph{Detection is solved, classification decides.} The one-class YOLO finds all coins in every recording condition, so the detection is no longer the bottleneck. The classical detector reaches \SI{97}{\percent} on photos from above, which is competitive; on angled photos, however, it drops to \SI{67}{\percent}. Two causes overlap: the coins appear as ellipses, which Equation (\ref{eq:circle}) does not describe, and the circle box of a found ellipse can fall below $\mathrm{IoU} = 0.5$ and is then counted as missed although the coin is found. The precision of YOLO suffers from textured backgrounds: the diamonds of the quilted leather have a round, bright outline similar to coins and do not occur in dataset2. The false detections are the main reason for the positive bias of B: of the bias of $+\SI{65}{ct}$, about $+\SI{13}{ct}$ result from misclassifications and $+\SI{52}{ct}$ from false and missed detections.
+
+\paragraph{A separate classifier beats the eight-class YOLO.} Variant C uses the same detector architecture as B, but reaches only \SI{45}{\percent} class accuracy. The resolution is not the main cause: at the YOLO input of 640~px, a test coin covers 75~px to 137~px (10th to 90th percentile), similar to the 160~px crop of the CNN. The decisive difference is the training data. C is trained only on the 120 dataset2 photos with 21 to 46 coins per class, the CNN on crops from three datasets. The confusions of C are systematic (2c $\rightarrow$ 5c 49 times, so the 2c coin is practically never recognised), which indicates that C has learned features of the particular coins in dataset2 rather than general ones, the same effect as between the CNN runs e3 and e5. An alternative explanation, a wrong class mapping in the eight-class training data, is unlikely, as C classifies the validation split correctly at \SI{94.5}{\percent}. Separating detection and classification thus has a practical advantage: the classifier can be trained on crop datasets without box labels, which are much easier to obtain.
+
+\paragraph{What the CNN cannot see.} The remaining errors of the CNN lie almost exclusively within a colour group, mainly 10c/20c $\rightarrow$ 50c and 2c $\rightarrow$ 1c. Within a group, the coins differ by the digit on the tail side and by the diameter. The square crop, however, scales every coin to the same size, so the CNN loses the size information by design. Accordingly, the CNN reaches \SI{92}{\percent} on the tail side, where the digit is visible, but only \SI{70}{\percent} on the head side, where only the national design and the size remain. A further cause is that the training data probably contain few of the more than 20 national sides. An alternative explanation, that head-side photos are more often angled, cannot be excluded with the present breakdown, as the conditions are not varied independently.
+
+\paragraph{Colour and size are not enough.} Variant A confirms the expected weaknesses: confusions occur within the colour groups (5c $\rightarrow$ 20c, 10c $\rightarrow$ 20c/50c), and with a single coin, only 4 of 14 photos are exact because the size comparison is missing. The confusion of the copper 5c coin with gold coins (recall 0.26) shows that the colour features shift with the illumination: the colour model is fitted on dataset2 only, whose light and camera differ from the test photos. Within a colour group, neighbouring diameters differ by \SI{9}{\percent} to \SI{15}{\percent}, which the size model resolves on photos from above. Once the colour assigns a coin to the wrong group, however, size cannot correct it: the copper 5c coin (\SI{21.25}{\mm}) lies between the gold 10c (\SI{19.75}{\mm}) and 20c (\SI{22.25}{\mm}) coins, so 5c $\rightarrow$ 20c differs by only \SI{5}{\percent}. On angled photos, the perspective changes the apparent diameters by more than this, and the accuracy of A drops to \SI{49}{\percent}. Nevertheless, the classical detection together with the CNN achieves the highest class accuracy (\SI{82}{\percent}) and the lowest median error (\SI{20}{ct}), because it produces fewer false detections than YOLO. Its near-zero bias ($+\SI{3}{ct}$) is not a sign of accuracy: missed coins ($-\SI{17}{ct}$) and overvalued misclassifications ($+\SI{19}{ct}$) cancel each other.
+
+\paragraph{Expected effects that do not occur.} Preprocessing is expected to make the pipelines more robust, but it does not help any variant (Table~\ref{tab:pre}). The Gray-World assumption of Equation (\ref{eq:grayworld}) does not hold for coin photos: the coins are all yellowish or reddish, so the white balance shifts exactly their colours towards grey and reduces the separation from 1.35 to 0.84. CLAHE on $L^*$ leaves $a^*$ and $b^*$ unchanged, so $S$ stays at 1.35; it still degrades variant C (\SI{83}{\percent} to \SI{47}{\percent}), because the YOLO model is trained on raw photos and the enhanced contrast is a change of domain. The CNN is insensitive to both, probably due to its colour augmentation. Flash is expected to cause reflections and colour errors, but it does not change the class accuracy of the learned variants noticeably (Table~\ref{tab:conditions}); the higher exact rate without flash is likely an effect of the composition of the groups and not of the flash.
+
+\paragraph{Foreign coins.} All classifiers assign every detected object to one of the eight Euro classes, as there is no reject class. Every detected foreign coin is therefore counted as Euro, and no photo with foreign coins is counted correctly.
+
+\paragraph{The decision tree removes patterns, not foreign coins.} The tree halves the bias of B, because the diamonds are often counted as 1~Euro coins. Foreign coins are round and are therefore kept as intended: the tree separates coins from background, not currencies. The exact rate hardly changes (24 to 26 of 67 photos, overlapping confidence intervals), as the classification remains the bottleneck. The comparison is no longer fully independent: the tree is trained without test photos, but its features are chosen after the false detections in the test set are known, and the tilted training photos are added after a first version discards 5 of the 527 test coins. The improvement is therefore probably somewhat optimistic and should be confirmed on new photos.
+
+\paragraph{Uncertainty of the results.} With 67 photos, the \SI{95}{\percent} confidence interval of the exact rate is about $\pm 11$ percentage points wide (Table~\ref{tab:test}). The difference between B (\SI{36}{\percent}) and classical + CNN (\SI{34}{\percent}) is therefore not significant, whereas both are clearly better than A and C. The groups in Table~\ref{tab:conditions} are partly very small (3 photos on light wood), so their values only indicate tendencies. The labels are set by the authors; the box proposals come from the evaluated detectors, which may favour them slightly in the IoU, even though every box is checked by hand. The photos are taken with few smartphones and are JPEG-compressed, and only coins available to the authors are used. The class accuracy of the CNN on the public test splits (\SI{89}{\percent} on coins-dataset and euro\_small) is close to the \SI{79}{\percent} to \SI{82}{\percent} on the own test set, which supports the order of magnitude of the results.
+
+\section{Conclusion and Outlook}
+
+Three pipelines for counting Euro coins in a photo are built and compared on an own test set of 67 photos. The detection is solved by YOLO (recall 0.99 to 1.00) and, for photos from above, also by the classical Hough detector with edge support (0.97). The classification is the bottleneck: a separate ResNet-18 classifier reaches \SI{79}{\percent} to \SI{82}{\percent}, the eight-class YOLO only \SI{45}{\percent} and the colour and size features \SI{67}{\percent}. In the final comparison, at best one photo in three is counted exactly, and the remaining errors lie within the colour groups, on the head side and on angled photos. A decision tree behind the YOLO detector, added afterwards, removes 28 of 34 false detections on background patterns at the cost of one coin and reduces the MAE from \SI{76}{ct} to \SI{49}{ct}. Image preprocessing does not help, and the validation split of the training dataset overestimates all learned models considerably, which makes an independent test set indispensable.
+
+The next steps follow directly from the error analysis: the relative coin size from the detector should be given to the CNN as an additional input, as the square crop removes it; more head sides of different countries should be added to the training data; textured backgrounds such as quilted leather should be added as hard negatives for the detector, which would tackle the false detections at their source instead of filtering them afterwards; a reject class should exclude foreign coins; and ellipse fitting should replace the circle model for angled photos. A larger test set with independently varied conditions would allow significant statements about the individual influences.

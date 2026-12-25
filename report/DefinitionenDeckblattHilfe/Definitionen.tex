@@ -1,0 +1,184 @@
+\usepackage{xcolor}
+\usepackage[T1]{fontenc}
+\definecolor{MyBlue}{RGB}{52,91,149}
+%\usepackage{sectsty}
+%\sectionfont{\color{black}}  % sets colour of sections
+%\subsectionfont{\color{black}}  % sets colour of sections
+
+
+
+%Math. Symbole vom Paket verwenden
+\renewcommand{\tilde}{\symbol{126}}
+\newcommand{\define}{\stackrel{!}{=}}
+\renewcommand{\equiv}{\,\widehat{=}\,}
+\newcommand{\subsubsubsection}{\textbf}
+\newcommand{\re}{\mathrm{Re}}
+\newcommand{\pr}{\mathrm{Pr}}
+\newcommand{\st}{\mathrm{St}}
+\newcommand{\fr}{\mathrm{Fr}}
+\newcommand{\nus}{\mathrm{Nu}}
+\newcommand{\gr}{\mathrm{Gr}}
+\newcommand{\ra}{\mathrm{Ra}}
+
+%Math. Operatoren neu definieren
+\newcommand{\grad}{\,\mathrm{grad}\,}
+\renewcommand{\div}{\,\mathrm{div}\,}
+\newcommand{\rot}{\,\mathrm{rot}\,}
+\newcommand{\lap}{\Delta}
+\newcommand{\laplace}[1]{\mathscr{L}\left\{#1\right\}}
+\newcommand{\trans}{^T}
+\newcommand{\norm}{\psarc[linewidth=0.5pt](0,0){0.4}{0}{90}\psdot[dotsize=0.1](0.15,0.15)}
+\newcommand{\abs}[1]{\ensuremath{\left\vert#1\right\vert}}
+
+% siunitx für SI-Einheiten (Befehle \SI \si \num ...)
+\usepackage{siunitx}
+\sisetup{
+output-decimal-marker={.},
+per-mode=reciprocal,
+exponent-product=\cdot,
+retain-explicit-plus,
+range-phrase = {\dots},
+separate-uncertainty,
+list-separator={; },
+list-final-separator={; }
+}
+
+% Standardformatierung f"ur Diagramme
+\usepackage{pgfplots}
+\pgfplotsset{/pgf/number format/use period} % Punkt als Dezimaltrennzeichen (englischer Bericht)
+\pgfkeys{/pgf/number format/.cd, set thousands separator={\,}} % Tausendertrennzeichen
+
+% Tabellenhoehe einstellen
+\renewcommand{\arraystretch}{1.2}
+
+\captionsetup{belowskip=12pt,aboveskip=4pt}% erweiterte Einstellungen der Bildunterschriften -> 8 Pt
+
+%richtige Einstellungen fuer Listings
+\lstset{numbers=left,numberstyle=\tiny,stepnumber=5,numbersep=5pt}
+
+% weniger Warnungen wegen ueberfuellter Boxen
+\tolerance = 9999
+\sloppy
+
+% Anpassung einiger "Uberschriften 
+\renewcommand\figurename{Figure}
+\renewcommand\tablename{Table}
+
+% Counter f"ur die Nummerierung
+\newcounter{romancount}
+
+% Einr"uckung von und Abstand zwischen Abs"atzen
+\setlength{\parindent}{0em}
+\setlength{\parskip}{1.5ex plus0.5ex minus0.5ex}
+
+%Einstellung von Diagrammeinfügungen
+ \pgfplotsset{compat=newest}
+ 
+  %% the following commands are needed for some matlab2tikz features
+  \usetikzlibrary{plotmarks}
+  \usetikzlibrary{arrows.meta}
+  \usepgfplotslibrary{patchplots}
+  \usepackage{grffile}
+  \usepackage{amsmath}
+\definecolor{string}{rgb}{0.93,0.51,0.93}
+\definecolor{darkgreen}{rgb}{0,0.55,0}
+\definecolor{darkblue}{rgb}{0,0,0.55}
+  \lstdefinelanguage{Matlab}{
+    basicstyle=\footnotesize,
+    numbers=left,
+    stepnumber=1,
+    showstringspaces=false,
+    tabsize=1,
+    breaklines=true,
+    breakatwhitespace=false,
+    frame=single,
+    framexleftmargin=10pt,
+    captionpos=top,
+    breaklines=true,
+    morekeywords={syms,clear, all, close, clc, solve, pretty},
+    keywords=[1]{end, for, if, while, elseif, else, switch, case},
+    keywordstyle=[1]\color{blue}\bfseries, % Style for group 1 keywords
+    morecomment=[l]{\%\%},
+    morecomment=[l]{\%},
+    morestring=[b]",
+    morestring=[b]',
+    stringstyle=\color{string},
+    commentstyle=\color{darkgreen},
+}
+  \lstdefinelanguage{MatlabCheap}{
+    basicstyle=\footnotesize,
+    numbers=left,
+    stepnumber=1,
+    showstringspaces=false,
+    tabsize=1,
+    breaklines=true,
+    breakatwhitespace=false,
+    frame=single,
+    framexleftmargin=10pt,
+    captionpos=top,
+    breaklines=true,
+    morekeywords={syms,clear, all, close, clc, solve, pretty},
+    keywords=[1]{end, for, if, while, elseif, else, switch, case},
+    keywordstyle=[1]\color{blue}\bfseries, % Style for group 1 keywords
+    morecomment=[l]{\%\%},
+    morecomment=[l]{\%},
+    morestring=[b]",
+    stringstyle=\color{string},
+    commentstyle=\color{darkgreen},
+}
+\definecolor{brightgreen}{rgb}{0,1,0}
+\definecolor{piiink}{rgb}{1,0.75,0.8}
+\lstdefinelanguage{ANSYSAPDL}{
+    alsoletter={/=}, % Define additional characters as letters
+    keywords=[1]{/clear, /filename, /prep7, /title, /triad, /page, /header, /post1, /solu},
+    keywords=[2]{finish, file, et, mp, k, lstr, larc, al, lesize, amesh, dl, sf1, eresx, solve,set, presol, plesol, prnsol, plnsol, nlist, elist},
+    keywords=[3]{=},
+    sensitive=false, % Keywords are not case-sensitive
+    keywordstyle=[1]\color{red}\bfseries, % Style for group 1 keywords
+    keywordstyle=[2]\color{blue}\bfseries, % Style for group 2 keywords
+    keywordstyle=[3]\color{piiink}, % Style for group 2 keywords
+    morecomment=[l]{!},
+    morecomment=[l]{!!},
+    morestring=[b]",
+    commentstyle=\color{brightgreen},
+}
+
+\lstdefinelanguage{StructuredText}{
+    basicstyle=\footnotesize,
+    numbers=left,
+    stepnumber=1,
+    showstringspaces=false,
+    tabsize=1,
+    breaklines=true,
+    breakatwhitespace=false,
+    frame=single,
+    framexleftmargin=10pt,
+}
+
+\lstdefinelanguage{Python}{
+    basicstyle=\footnotesize,
+    numbers=left,
+    stepnumber=1,
+    showstringspaces=false,
+    tabsize=1,
+    breaklines=true,
+    breakatwhitespace=false,
+    frame=single,
+    framexleftmargin=10pt,
+    alsoletter={=, +=, !=, <, >, <=, >=}, % Define additional characters as letters
+    keywords=[1]{end, for, if, break, elif, with, switch, case, return, import, as, from},
+    keywords=[2]{def, in, true, false},
+    keywords=[3]{=, +=, !=, <, >, <=, >=, +, -, *, **, /},
+    keywords=[4]{dpf, range, zip, math},
+    keywordstyle=[1]\color{violet}\bfseries, % Style for group 1 keywords
+    keywordstyle=[2]\color{darkblue}\bfseries, % Style for group 1 keywords
+    keywordstyle=[3]\color{cyan}\bfseries, % Style for group 1 keywords
+    keywordstyle=[4]\color{teal}\bfseries, % Style for group 1 keywords
+    morecomment=[l][\color{darkgreen}]{\#},
+    morecomment=[l][\color{darkgreen}]{\#\#},
+    commentstyle=\color{darkgreen},
+    morestring=[b]",
+    morestring=[b]',
+    stringstyle=\color{orange},
+}
+
