@@ -42,6 +42,19 @@ def test_coin_cut_off_at_border_and_empty_list():
     assert filter_coins(img, [], load_tree()) == []
 
 
+def test_padded_pixels_do_not_count_as_surroundings():
+    """Box fast ganz links außerhalb: beim Radius 1,2 sind weniger als 10 der 72 Winkel im Foto.
+
+    Nur die erste Spalte ist rot. Innen liegen nur aufgefüllte (rote) Pixel, die sichtbare Umgebung ist grau.
+    Würden die aufgefüllten Pixel zur Umgebung zählen, wäre sie auch rot und color_diff etwa 0.
+    """
+    size, r = 280, 70
+    img = np.full((size, size, 3), 120, np.uint8)
+    img[:, 0] = (0, 0, 200)
+    box = Coin(-1.19 * r / size, 0.5, 2 * r / size, 2 * r / size)
+    assert coin_features(img, [box])[0][FEATURES.index("color_diff")] > 50
+
+
 def test_decide_returns_path():
     tree = {"feature": "aspect", "threshold": 0.5, "le": {"coin": False}, "gt": {"coin": True}}
     values = [0.0] * (len(FEATURES) - 1)

@@ -49,7 +49,8 @@ def main():
     ap.add_argument("source", type=Path, help="Bild, Ordner oder .txt-Liste")
     ap.add_argument("--variant", choices=VARIANTS, help="A, B, B2 oder C (setzt Detektor und Klassifikator)")
     ap.add_argument("--detector", choices=["classic", "yolo", "yolo_tree", "yolo8"])
-    ap.add_argument("--classifier", choices=["none", "features", "cnn"], help="Standard ohne --variant: none")
+    ap.add_argument("--classifier", choices=["none", "features", "cnn", "cnn_size"],
+                    help="Standard ohne --variant: none")
     ap.add_argument("--pre", choices=PREPROCESSING, default="none", help="Vorverarbeitung des ganzen Fotos")
     ap.add_argument("--conf", type=float, default=0.25, help="minimale YOLO-Konfidenz")
     ap.add_argument("--yolo-weights", type=Path)

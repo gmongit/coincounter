@@ -139,7 +139,7 @@ Pro Foto erscheint eine Zeile in dieser Form: `foto.jpg: 3 Münzen (1x 20c, 2x 1
 |---|---|
 | `--variant` | `A`, `B`, `B2` oder `C`. Entweder `--variant` oder `--detector` ist Pflicht, beides zusammen geht nicht |
 | `--detector` | `classic`, `yolo`, `yolo_tree`, `yolo8` |
-| `--classifier` | `none` (Standard), `features`, `cnn`; nur zusammen mit `--detector` |
+| `--classifier` | `none` (Standard), `features`, `cnn`, `cnn_size` (CNN + Größenkorrektur, noch nicht abgestimmt); nur zusammen mit `--detector` |
 | `--pre` | Vorverarbeitung: `none` (Standard), `clahe`, `wb+clahe` |
 | `--conf` | minimale YOLO-Konfidenz (Standard 0.25) |
 | `--yolo-weights`, `--cnn-weights` | andere Gewichte, z. B. aus einem eigenen Training |
@@ -161,7 +161,8 @@ Box ein Label mit IoU ≥ 0,5 überdeckt (`--iou`). Systeme mit fehlenden Gewich
 `--pre`, `--conf`, `--yolo-weights` und `--cnn-weights` wie bei `count_coins`; Gewichte für `yolo8` hier mit
 `--yolo8-weights`.
 
-Neben der Tabelle in der Konsole entstehen in `runs/eval/<name>/` (Standard: `val`, wird überschrieben):
+Neben der Tabelle in der Konsole entstehen in `runs/eval/<name>/` (Standard: `val`, wird überschrieben; mit `--images` ist
+`--name` Pflicht):
 
 - `results.json`: alle Kennzahlen inkl. Verwechslungsmatrix (Zeile = wahr, Spalte = erkannt)
 - `photos.csv`: eine Zeile pro System und Foto, zum Finden der Fehlerbilder
@@ -242,25 +243,29 @@ sind nicht nötig.
 
 ## Ergebnisse auf dem eigenen Testset
 
-67 selbst aufgenommene Fotos mit 527 Euromünzen: 5 Untergründe, mit/ohne Blitz, Draufsicht/schräg, Kopf-/Zahlseite,
-12 Fotos mit Fremdmünzen (nicht gelabelt). Rohbilder ohne Vorverarbeitung, YOLO-Konfidenz ab 0,25.
+64 selbst aufgenommene Fotos mit 497 Euromünzen: 5 Untergründe, mit/ohne Blitz, Draufsicht/schräg, Kopf-/Zahlseite,
+9 Fotos mit Fremdmünzen (nicht gelabelt). Rohbilder ohne Vorverarbeitung, YOLO-Konfidenz ab 0,25.
+
+Am 29.12.2026 berichtigt (drei doppelte Fotos entfernt, falsche Labels korrigiert) und mit unveränderten Modellen neu
+ausgewertet, siehe [`report/testset_berichtigung.md`](report/testset_berichtigung.md).
 
 | System | Falsche Treffer | Übersehen | Precision | Recall | Klasse richtig | Betrag exakt | Mittlerer Fehler | Bias |
 |---|---|---|---|---|---|---|---|---|
-| A | 24 | 73 | 0,95 | 0,86 | 67,2 % | 9/67 (13,4 %) | 53 ct | −11 ct |
-| B | 55 | 0 | 0,91 | 1,00 | 79,3 % | 24/67 (35,8 %) | 76 ct | +65 ct |
-| B2 | 25 | 1 | 0,95 | 1,00 | 79,3 % | 26/67 (38,8 %) | 49 ct | +34 ct |
-| C | 32 | 7 | 0,94 | 0,99 | 44,8 % | 6/67 (9,0 %) | 75 ct | +34 ct |
-| klassisch + CNN | 24 | 73 | 0,95 | 0,86 | 81,5 % | 23/67 (34,3 %) | 64 ct | +3 ct |
+| A | 19 | 73 | 0,96 | 0,85 | 66,5 % | 9/64 (14,1 %) | 52 ct | −15 ct |
+| B | 49 | 0 | 0,91 | 1,00 | 80,1 % | 24/64 (37,5 %) | 75 ct | +63 ct |
+| B2 | 20 | 1 | 0,96 | 1,00 | 80,0 % | 26/64 (40,6 %) | 46 ct | +31 ct |
+| C | 25 | 7 | 0,95 | 0,99 | 44,9 % | 6/64 (9,4 %) | 76 ct | +33 ct |
+| klassisch + CNN | 19 | 73 | 0,96 | 0,85 | 82,8 % | 23/64 (35,9 %) | 60 ct | −3 ct |
 
 „Klasse richtig“ zählt nur gefundene Münzen. Mittlerer Fehler = mittlere absolute Abweichung des Betrags pro Foto,
 Bias = mittlere Abweichung mit Vorzeichen (positiv: Betrag zu hoch).
 
 - **B2 hat die meisten exakten Fotos und den kleinsten mittleren Fehler.** Der Vergleich mit B ist aber nicht ganz
   unabhängig: Der Baum ist ohne Testfotos gelernt, seine Merkmale wurden jedoch erst gewählt, als die Fehltreffer im
-  Testset bekannt waren. A, B, C und klassisch + CNN wurden einmal am Ende ausgewertet.
+  Testset bekannt waren. A, B, C und klassisch + CNN wurden einmal am Ende ausgewertet und nach der
+  Berichtigung des Testsets ohne Änderung an den Modellen noch einmal.
 - **Der Engpass ist die Klassifikation.** B und B2 finden praktisch alle Münzen, ordnen aber etwa jede fünfte falsch ein.
-- **Fremdmünzen werden als Euro gezählt.** Kein System trifft den Betrag auf einem der 12 Fotos mit Fremdmünzen.
+- **Fremdmünzen werden als Euro gezählt.** Kein System trifft den Betrag auf einem der 9 Fotos mit Fremdmünzen.
 - **dataset2 val ist zu optimistisch** (30 Fotos, auch zur Modellauswahl benutzt): Dort liegt „Klasse richtig“ bei
   75,0 % (A), 100 % (B und B2) und 94,5 % (C).
 
@@ -268,12 +273,12 @@ Einfluss der Aufnahme (Auswahl):
 
 | Bedingung | Fotos | Recall klassisch (A) | Klasse richtig (B) | Betrag exakt (B) |
 |---|---|---|---|---|
-| Draufsicht | 47 | 0,97 | 82 % | 47 % |
-| schräg | 20 | 0,67 | 74 % | 10 % |
-| Zahlseite | 35 | 0,85 | 92 % | 60 % |
-| Kopfseite | 30 | 0,88 | 70 % | 10 % |
+| Draufsicht | 45 | 0,97 | 82 % | 49 % |
+| schräg | 19 | 0,65 | 76 % | 11 % |
+| Zahlseite | 36 | 0,83 | 94 % | 64 % |
+| Kopfseite | 26 | 0,88 | 68 % | 4 % |
 | nur eine Münze | 14 | 1,00 | 100 % | 100 % |
 
 Testset und Rohergebnisse liegen nicht im Repo, da `datasets/` und `runs/` gitignored sind. Lokal stammen die Zahlen aus
-`runs/eval/testset_final/` (A, B, C, klassisch + CNN, Aufschlüsselung), `runs/eval/tree_test_B2/` (B2) sowie
-`runs/eval/main_a_b_c/` und `runs/eval/tree_val/` (val). Ausführliche Auswertung: [`report/main.pdf`](report/main.pdf).
+`runs/eval/testset_berichtigt/` (alle Systeme, Aufschlüsselung), vor der Berichtigung aus `testset_final/` und `tree_test_B2/`, sowie
+`runs/eval/main_a_b_c/` und `runs/eval/tree_val/` (val). Ausführliche Auswertung: [`report/main_korrigiert.pdf`](report/main_korrigiert.pdf), alter Stand: [`report/main.pdf`](report/main.pdf).

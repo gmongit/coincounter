@@ -51,6 +51,16 @@ def test_unclassified_has_no_amounts():
     assert r["class_acc"] is r["exact_rate"] is r["mae_cent"] is r["misclassified"] is None
 
 
+def test_misclassified_is_none_without_classes():
+    photo = evaluate_photo("x", [coin(0.1)], [coin(0.1, C20)])
+    assert photo["tp"] == 1
+    assert photo["misclassified"] is None and photo["pred_cent"] is None
+    # auch wenn nur der falsche Treffer keine Klasse hat, passend zu pred_cent
+    photo = evaluate_photo("x", [coin(0.1, C20), coin(0.9)], [coin(0.1, C20)])
+    assert (photo["tp"], photo["fp"]) == (1, 1)
+    assert photo["misclassified"] is None and photo["pred_cent"] is None
+
+
 def test_photo_without_detections():
     r = summarize([evaluate_photo("x", [], [coin(0.1, E1)])])
     assert r["precision"] is None and r["recall"] == 0 and r["mae_cent"] == 100

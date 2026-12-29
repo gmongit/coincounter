@@ -1,0 +1,71 @@
+\section*{List of Symbols}
+
+Indices that only number coins, photos or classes ($i$, $j$, $k$) are not listed separately.
+
+\begin{longtable}{lp{8.6cm}l}
+\toprule
+Symbol & Meaning & Unit \\
+\midrule
+\endfirsthead
+\toprule
+Symbol & Meaning & Unit \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\multicolumn{3}{l}{\emph{Latin letters}} \\*
+$A$ & class accuracy (share of correctly classified true positives) & 1 \\
+$a^*$, $b^*$ & colour coordinates of the CIELAB colour space & 1 \\
+$|B_{\mathrm{p}}|$, $|B_{\mathrm{l}}|$ & area of the predicted box, label box & px$^2$ \\
+bias & mean signed error of the total value & ct \\
+$c$ & colour channel ($R$, $G$, $B$), only used as an index & \\
+$\bar{\boldsymbol{c}}$ & mean colour vector $(a^*, b^*)$ of a coin group & 1 \\
+$D$ & official coin diameter & mm \\
+$d$ & measured coin diameter & px \\
+$E$ & exact rate (share of photos with exactly correct total) & 1 \\
+$e$ & error of the total value of one photo & ct \\
+$F_1$ & $F_1$ score & 1 \\
+$g_c$ & gain of colour channel $c$ in the white balance & 1 \\
+$J$ & colour separation between copper and Nordic gold & 1 \\
+$L^*$ & lightness of the CIELAB colour space & 1 \\
+$\ell$ & log-likelihood & 1 \\
+$N$ & number of photos & 1 \\
+$N_0$ & number of exactly counted photos & 1 \\
+$N_{\mathrm{TP}}$, $N_{\mathrm{FP}}$, $N_{\mathrm{FN}}$ & number of true positives, false positives, false negatives & 1 \\
+$n$ & number of coins in a photo; number of sample points on a circle & 1 \\
+$P$ & precision & 1 \\
+$\hat{p}$ & estimated share (exact rate) & 1 \\
+$q$ & edge support of a circle candidate & 1 \\
+$R$ & recall & 1 \\
+$r$ & circle radius & px \\
+$\boldsymbol{S}$ & covariance matrix of the colour features & 1 \\
+$s$ & image scale & px/mm \\
+$t$ & tilt of the image scale over the longer image side & 1 \\
+$V_{\mathrm{p}}$, $V_{\mathrm{l}}$ & predicted and labelled total value of a photo & ct \\
+$\boldsymbol{x}$ & colour feature vector of a coin & 1 \\
+$x$, $y$ & image coordinates & px \\
+$x_0$, $y_0$ & circle centre & px \\
+$y_i$ & vertical position of coin $i$, relative to the longer image side & 1 \\
+$z$ & standardised deviation of a diameter; quantile of the normal distribution & 1 \\
+\multicolumn{3}{l}{\emph{Greek letters}} \\*
+$\lambda$ & shrinkage factor of the class covariance & 1 \\
+$\boldsymbol{\mu}_k$ & mean feature vector of class $k$ & 1 \\
+$\mu_c$ & mean value of colour channel $c$ & 1 \\
+$\bar{\mu}$ & mean of the three channel means & 1 \\
+$\rho$ & distance from the coin centre relative to the radius (or to the ellipse inscribed in the box) & 1 \\
+$\boldsymbol{\Sigma}_k$ & regularised covariance matrix of class $k$ & 1 \\
+$\sigma_d$ & relative spread of the coin diameter & 1 \\
+$\sigma_t$ & standard deviation of the tilt prior & 1 \\
+\multicolumn{3}{l}{\emph{Abbreviations}} \\*
+BGR & blue, green, red (channel order in OpenCV) & \\
+CI & confidence interval & \\
+CIELAB & colour space with the axes $L^*$, $a^*$, $b^*$ & \\
+CLAHE & contrast-limited adaptive histogram equalisation & \\
+CNN & convolutional neural network & \\
+COCO & Common Objects in Context (dataset) & \\
+Cu, NG & indices for the copper and the Nordic gold coins & \\
+IoU & intersection over union & 1 \\
+MAE & mean absolute error of the total value & ct \\
+TP, FP, FN & true positive, false positive, false negative & \\
+YOLO & You Only Look Once (object detector) & \\
+\end{longtable}

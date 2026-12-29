@@ -56,7 +56,7 @@ def _features(img, coin):
 
     # Kante pro Winkel; Winkel außerhalb des Fotos zählen nicht (abgeschnittene Münzen)
     edges = np.linalg.norm(polar[4:] - polar[:-4], axis=2)
-    visible = inside[np.searchsorted(RADII, 1.2)]
+    visible = inside[np.searchsorted(RADII, 1.2)].copy()  # Kopie: inside wird unten noch gebraucht
     if visible.sum() < 10:
         visible[:] = True
     peak = EDGE_RADII[EDGE_BAND][edges[EDGE_BAND].argmax(axis=0)][visible]

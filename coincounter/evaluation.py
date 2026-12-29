@@ -42,14 +42,18 @@ def match_coins(preds, labels, min_iou=0.5):
 
 
 def evaluate_photo(name, preds, labels, min_iou=0.5):
-    """Auswertung eines Fotos als dict. Beträge in Cent, pred_cent = None ohne Klassifikation."""
+    """Auswertung eines Fotos als dict. Beträge in Cent.
+
+    misclassified und pred_cent sind None, wenn mindestens eine Detektion keine Klasse hat.
+    """
     pairs, false_pos, missed = match_coins(preds, labels, min_iou)
+    classified = all(p.cls is not None for p in preds)
     return {
         "name": name,
         "tp": len(pairs),
         "fp": len(false_pos),
         "fn": len(missed),
-        "misclassified": sum(p.cls is not None and p.cls != t.cls for p, t in pairs),
+        "misclassified": sum(p.cls != t.cls for p, t in pairs) if classified else None,
         "true_cent": total_cent(labels),
         "pred_cent": total_cent(preds),
         "class_pairs": [(t.cls, p.cls) for p, t in pairs],  # (wahr, vorhergesagt)

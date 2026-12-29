@@ -1,0 +1,119 @@
+\documentclass[a4paper,oneside,10pt]{article}
+\usepackage[english]{babel}
+\usepackage[utf8]{inputenc}
+\usepackage{helvet} % Schriftart Helvetica
+\renewcommand{\familydefault}{\sfdefault} % Helvetica everywhere (text, headings, tables)
+\usepackage{graphicx}
+\usepackage{longtable}
+\usepackage{fancyhdr}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{multirow}
+\usepackage{booktabs}
+\usepackage{listings}
+\usepackage{color}
+\usepackage{float}
+\usepackage{siunitx}
+\DeclareSIUnit\px{px}
+\DeclareSIUnit\ct{ct}
+\usepackage{setspace}
+\usepackage[nohyperlinks, printonlyused]{acronym}
+\usepackage{upgreek}
+\usepackage{array}
+\usepackage[tmargin=1in,bmargin=1in,lmargin=1.25in,rmargin=1.25in]{geometry}
+\usepackage{pgfplots}
+\usepackage[official]{eurosym}
+\usepackage[hyphens]{url}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\usepackage{tabularx}
+
+\bibliographystyle{IEEEtran}
+\usepackage[autostyle=true]{csquotes}
+
+% hyperref und cleveref immer als fast Letztes laden!
+\usepackage{hyperref}
+\usepackage[english]{cleveref}
+
+\ifx\undefined\input{DefinitionenDeckblattHilfe/Definitionen}\else\input{DefinitionenDeckblattHilfe/Definitionen}\fi
+
+\hypersetup{hidelinks}
+\renewcommand{\ttdefault}{lmtt} % has a bold weight for the keywords
+\sisetup{mode=text, reset-text-family=false, per-mode=symbol}
+\captionsetup{aboveskip=8pt, belowskip=4pt}
+\AtBeginDocument{\abovedisplayshortskip=\abovedisplayskip}
+
+\def\study{Bachelor Mechatronics}
+\def\group{BA-MECH-24}
+\def\student{Simen Cherubin, Thomas Kleemayr, Simon Franz}
+
+% Kopf- und Fußzeilen-Setup
+\fancyhf{}
+\fancyhead[L]{Project Report Image Processing}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancyfoot[L]{\thepage}
+\fancyfoot[R]{\student}
+\renewcommand{\footrulewidth}{0.4pt}
+
+\onehalfspacing
+
+% Python listings: black-and-white readable (M012)
+\lstdefinestyle{py}{
+    language=Python,
+    basicstyle=\footnotesize\ttfamily,
+    keywordstyle=\bfseries,
+    commentstyle=\itshape\color{darkgreen},
+    stringstyle=\color{darkblue},
+    numbers=left, numberstyle=\tiny, stepnumber=1, numbersep=6pt,
+    frame=single, rulecolor=\color{black}, framexleftmargin=10pt, xleftmargin=12pt, xrightmargin=4pt,
+    breaklines=true, showstringspaces=false, tabsize=4, captionpos=t,
+    literate={ä}{{\"a}}1 {ö}{{\"o}}1 {ü}{{\"u}}1 {ß}{{\ss}}1 {°}{{$^\circ$}}1 {²}{{$^2$}}1,
+}
+\renewcommand{\lstlistingname}{Listing}
+\renewcommand{\lstlistlistingname}{List of Listings}
+
+\begin{document}
+
+% === VORSPANN (Römische Zahlen) ===
+\pagestyle{plain}
+\pagenumbering{Roman}
+\input{Sections/deckblatt_korrigiert.tex}
+\setcounter{page}{2}
+
+\input{Sections/abstract_korrigiert.tex}
+\newpage
+
+\tableofcontents
+\newpage
+\newcounter{frontmatterpage}
+\setcounter{frontmatterpage}{\value{page}}
+
+% === HAUPTTEIL (Arabische Zahlen) ===
+\pagestyle{fancy}
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+\input{Sections/report_korrigiert.tex}
+
+\newpage
+
+% === VERZEICHNISSE / ANHANG (Römische Zahlen, fortlaufend nach dem Vorspann) ===
+\pagenumbering{Roman}
+\setcounter{page}{\value{frontmatterpage}}
+
+\listoffigures
+\listoftables
+\lstlistoflistings
+
+\newpage
+\input{Sections/symbols_korrigiert.tex}
+
+\newpage
+\bibliography{Quellen_korrigiert}
+
+\section*{AI Usage Declaration}
+In the preparation of this project and report, the AI model Claude Opus 5.5 (Anthropic) is used as a supporting tool for programming and debugging, for the summary of the evaluation data, for the creation of the figures, as a translation aid into English and for wording and typesetting in \LaTeX{}. All content generated with its support is reviewed by the authors, who take full responsibility for this report.
+
+\end{document}

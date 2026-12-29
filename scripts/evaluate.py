@@ -5,7 +5,7 @@ System = A, B, B2, C  oder  <detektor>[+<klassifikator>], z. B. classic, yolo, y
 Aufruf (aus dem Projekt-Root):
     python -m scripts.evaluate                                  # A B B2 C auf dataset2 val
     python -m scripts.evaluate --systems classic yolo classic+cnn C
-    python -m scripts.evaluate --images datasets/<test>/images  # Labels in datasets/<test>/labels
+    python -m scripts.evaluate --images datasets/<test>/images --name <name>  # Labels in datasets/<test>/labels
 
 Labels im YOLO-Format mit den Klassen-IDs aus constants.CLASS_NAMES. Schreibt nach runs/eval/<name>/:
     results.json   alle Kennzahlen inkl. Verwechslungsmatrix (Zeile = wahr, Spalte = vorhergesagt)
@@ -24,7 +24,7 @@ from coincounter.pipeline import PREPROCESSING, VARIANTS, Pipeline
 from scripts.count_coins import find_images
 
 DETECTORS = ["classic", "yolo", "yolo_tree", "yolo8"]
-CLASSIFIERS = ["none", "features", "cnn"]
+CLASSIFIERS = ["none", "features", "cnn", "cnn_size"]
 PHOTO_FIELDS = ["name", "tp", "fp", "fn", "misclassified", "true_cent", "pred_cent"]
 
 
@@ -87,10 +87,11 @@ def print_confusions(results):
         print(f"Verwechslungen {name} (wahr->erkannt): " + ", ".join(f"{t}->{p}: {n}" for n, t, p in pairs[:5]))
 
 
-def main():
+def parse_args(argv=None):
+    """Kommandozeile lesen. Mit --images ist --name Pflicht, sonst würden die Val-Ergebnisse überschrieben."""
     ap = argparse.ArgumentParser(description="Varianten auf gelabelten Fotos vergleichen")
     ap.add_argument("--systems", nargs="+", default=list(VARIANTS), help="A B B2 C oder detektor[+klassifikator]")
-    ap.add_argument("--images", type=Path, default=DATASETS / "dataset2" / "val.txt", help="Ordner, Bild oder .txt-Liste")
+    ap.add_argument("--images", type=Path, help="Ordner, Bild oder .txt-Liste (Standard: dataset2 val), braucht --name")
     ap.add_argument("--labels", type=Path, help="Standard: Ordner 'labels' neben dem Bilderordner")
     ap.add_argument("--iou", type=float, default=0.5, help="ab dieser Überlappung gilt eine Münze als gefunden")
     ap.add_argument("--pre", choices=PREPROCESSING, default="none")
@@ -98,9 +99,19 @@ def main():
     ap.add_argument("--yolo-weights", type=Path, help="gilt für Detektor yolo und yolo_tree")
     ap.add_argument("--yolo8-weights", type=Path, help="gilt für Detektor yolo8")
     ap.add_argument("--cnn-weights", type=Path)
-    ap.add_argument("--name", default="val", help="Ausgabeordner unter runs/eval/")
-    args = ap.parse_args()
+    ap.add_argument("--name", help="Ausgabeordner unter runs/eval/ (Standard: val; Pflicht mit --images)")
+    args = ap.parse_args(argv)
 
+    if args.images and not args.name:
+        ap.error("Mit --images muss auch --name angegeben werden.")
+    # Standardwerte erst hier, damit oben erkennbar ist, ob --images gesetzt wurde
+    args.images = args.images or DATASETS / "dataset2" / "val.txt"
+    args.name = args.name or "val"
+    return args
+
+
+def main():
+    args = parse_args()
     systems = {text: parse_system(text) for text in args.systems}
     samples = load_samples(args.images, args.labels)
     print(f"{len(samples)} Fotos, {sum(len(labels) for _, labels in samples)} Münzen ({args.images})")
