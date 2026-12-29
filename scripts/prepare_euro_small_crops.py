@@ -34,7 +34,8 @@ import cv2
 import yaml
 
 from coincounter.constants import CLASS_NAMES, DATA_OUT, DATASETS
-from scripts.prepare_dataset2 import read_labels, square_crop
+from coincounter.crops import square_crop
+from scripts.prepare_dataset2 import read_labels
 
 DS = DATASETS / "euro_small"
 # Roboflow split name -> our split name

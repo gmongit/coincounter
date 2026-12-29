@@ -7,7 +7,10 @@ Detektor und Klassifikator sind austauschbare Funktionen:
 Varianten (siehe VARIANTS):
     A  klassische Detektion + eigene Merkmale (Farbe, Größe)
     B  YOLO 1 Klasse        + CNN
+    B2 wie B, ein Entscheidungsbaum verwirft Treffer ohne runden Münzrand (coin_filter.py)
     C  YOLO 8 Klassen, kein eigener Klassifikator nötig
+
+Optional und in keiner Variante aktiv: Klassifikator "cnn_size" = CNN + Größenkorrektur (size_rescore.py)
 """
 import warnings
 from dataclasses import dataclass
@@ -26,6 +29,7 @@ CNN_WEIGHTS = ROOT / "runs" / "cnn" / "e5_resnet_all3" / "best.pt"
 VARIANTS = {
     "A": ("classic", "features"),
     "B": ("yolo", "cnn"),
+    "B2": ("yolo_tree", "cnn"),
     "C": ("yolo8", "none"),
 }
 
@@ -107,9 +111,17 @@ def make_yolo_detector(weights, conf=0.25):
     return detect
 
 
+def make_filtered_detector(detect):
+    """Detektor + Entscheidungsbaum gegen falsche Treffer auf Mustern."""
+    from coincounter.coin_filter import filter_coins, load_tree
+    tree = load_tree()
+    return lambda img: filter_coins(img, detect(img), tree)
+
+
 # --- Klassifikatoren ----------------------------------------------------------------------------
 
-def make_cnn_classifier(weights, pre="none"):
+def make_cnn_classifier(weights, pre="none", use_size=False):
+    """CNN; mit use_size werden die Klassen über die Münzgrößen im Foto korrigiert (size_rescore.py)."""
     try:
         from coincounter.cnn_inference import classify_boxes
         from coincounter.cnn_models import load_checkpoint
@@ -123,6 +135,13 @@ def make_cnn_classifier(weights, pre="none"):
         results = classify_boxes(model, config, img, [(c.cx, c.cy, c.w, c.h) for c in coins])
         for coin, res in zip(coins, results, strict=True):
             coin.cls, coin.prob = CLASS_NAMES.index(res["class"]), res["prob"]
+        if use_size:
+            from coincounter.size_rescore import rescore
+            H, W = img.shape[:2]
+            probs = rescore([res["probs"] for res in results], [max(c.w * W, c.h * H) for c in coins],
+                            [c.cy * H / max(H, W) for c in coins])
+            for coin, p in zip(coins, probs, strict=True):
+                coin.cls, coin.prob = int(p.argmax()), float(p.max())
         return coins
     return classify
 
@@ -153,6 +172,8 @@ class Pipeline:
             self.detect = make_classic_detector()
         elif detector == "yolo":
             self.detect = make_yolo_detector(yolo_weights or YOLO_COIN_WEIGHTS, conf)
+        elif detector == "yolo_tree":
+            self.detect = make_filtered_detector(make_yolo_detector(yolo_weights or YOLO_COIN_WEIGHTS, conf))
         elif detector == "yolo8":
             self.detect = make_yolo_detector(yolo_weights or YOLO_8_WEIGHTS, conf)
         else:
@@ -160,8 +181,8 @@ class Pipeline:
 
         if classifier == "none":
             self.classify = None
-        elif classifier == "cnn":
-            self.classify = make_cnn_classifier(cnn_weights or CNN_WEIGHTS, pre)
+        elif classifier in ("cnn", "cnn_size"):
+            self.classify = make_cnn_classifier(cnn_weights or CNN_WEIGHTS, pre, use_size=classifier == "cnn_size")
         elif classifier == "features":
             self.classify = make_feature_classifier()
         else:

@@ -1,16 +1,17 @@
 # CPU-Build von PyTorch (kein NVIDIA-GPU auf dem Entwicklungsrechner).
 # Wer eine NVIDIA-GPU hat: torch/torchvision vorher mit dem passenden CUDA-Index installieren,
 # siehe https://pytorch.org/get-started/locally/
+# Versionen am 29.12.2026 aus der .venv übernommen (Python 3.13), siehe report/versionen.md
 --extra-index-url https://download.pytorch.org/whl/cpu
-torch
-torchvision
+torch==2.15.0
+torchvision==0.29.2
 
-ultralytics          # YOLO für die Münz-Detection
-opencv-python        # klassische Bildverarbeitung / Preprocessing
-numpy
-matplotlib
-scikit-learn         # Metriken, Confusion Matrix, Splits
-pyyaml
-tqdm
-ipykernel            # Notebooks in VS Code / Jupyter
-pytest               # Unit-Tests (tests/)
+ultralytics==8.4.216 # YOLO für die Münz-Detection
+opencv-python==5.1.0.95  # klassische Bildverarbeitung / Preprocessing
+numpy==2.5.5
+matplotlib==3.11.2
+scikit-learn==1.9.1  # Metriken, Confusion Matrix, Splits
+pyyaml==6.0.3
+tqdm==4.70.1
+ipykernel==7.4.0     # Notebooks in VS Code / Jupyter
+pytest==9.2.0        # Unit-Tests (tests/)

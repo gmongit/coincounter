@@ -18,7 +18,7 @@ from PIL import Image
 
 from coincounter.cnn_data import build_transforms
 from coincounter.constants import CLASS_NAMES, CLASS_VALUES_CENT
-from scripts.prepare_dataset2 import square_crop
+from coincounter.crops import square_crop
 
 
 def read_box_file(path):
@@ -72,7 +72,8 @@ def classify_boxes(model, config, image_bgr, boxes, margin=0.1, device="cpu"):
     Returns
     -------
     list of dict
-        Per box: ``class``, ``prob`` (CNN confidence) and ``value_cent``.
+        Per box: ``class``, ``prob`` (CNN confidence), ``value_cent`` and
+        ``probs`` (all class probabilities in CLASS_NAMES order).
     """
     if not boxes:
         return []
@@ -90,7 +91,8 @@ def classify_boxes(model, config, image_bgr, boxes, margin=0.1, device="cpu"):
     for prob in probs:
         idx = int(prob.argmax())
         results.append({"class": CLASS_NAMES[idx], "prob": float(prob[idx]),
-                        "value_cent": CLASS_VALUES_CENT[CLASS_NAMES[idx]]})
+                        "value_cent": CLASS_VALUES_CENT[CLASS_NAMES[idx]],
+                        "probs": prob.tolist()})
     return results
 
 

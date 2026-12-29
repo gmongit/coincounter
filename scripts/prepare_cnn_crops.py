@@ -1,10 +1,11 @@
 """Cut coin crops from dataset2 *after* preprocessing the full image.
 
 ``prepare_dataset2`` cuts crops from the raw photos. For the CNN we also need
-crops from preprocessed photos, and the preprocessing (Gray-World white
-balance + CLAHE) has to see the whole photo: Gray World estimates the light
-colour from the surroundings, so applying it to a single-coin crop would
-remove the coin's own colour.
+crops from preprocessed photos. The preprocessing is CLAHE only (``wb=False``,
+same as ``pre="clahe"`` in the pipeline): Gray-World white balance reduces the
+copper/gold separation on dataset2 (see ``scripts/eval_color.py``). CLAHE runs
+on the whole photo, because its tiles depend on the image it is applied to and
+the pipeline also preprocesses the whole photo.
 
 The image split is read from ``datasets/dataset2/{train,val}.txt`` (written by
 ``prepare_dataset2``), so YOLO and the CNN always use identical images.
@@ -28,8 +29,9 @@ from collections import Counter
 import cv2
 
 from coincounter.constants import CLASS_NAMES, DATA_OUT, DATASETS
+from coincounter.crops import square_crop
 from coincounter.pre_processor import preprocess
-from scripts.prepare_dataset2 import read_labels, square_crop
+from scripts.prepare_dataset2 import read_labels
 
 DS = DATASETS / "dataset2"
 
@@ -74,7 +76,7 @@ def main():
                 raise SystemExit(f"Cannot read image: {img_path}")
 
             # Preprocess the FULL photo first, then cut the coins out of it
-            img = preprocess(img)
+            img = preprocess(img, wb=False)
 
             labels = read_labels(DS / "labels" / f"{img_path.stem}.txt")
             for i, (cls, x, y, w, h) in enumerate(labels):

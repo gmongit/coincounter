@@ -13,6 +13,10 @@ Date    : 2026-12-11
 AI usage: implementation and debugging assisted by Claude (Anthropic);
           design decisions, review and testing by the author.
 """
+import pickle
+from pathlib import Path
+
+import cv2
 import numpy as np
 import pytest
 import torch
@@ -22,9 +26,11 @@ from torch.utils.data import DataLoader, TensorDataset
 from torchvision.transforms import v2
 
 from coincounter.cnn_data import CoinCropDataset, build_transforms, class_weights
-from coincounter.cnn_models import SmallCNN, build_resnet18, set_backbone_trainable
+from coincounter.cnn_models import (SmallCNN, build_resnet18, load_checkpoint,
+                                    set_backbone_trainable)
 from coincounter.cnn_train import compute_metrics, run_epoch
 from coincounter.constants import CLASS_NAMES
+from coincounter.crops import square_crop
 
 
 @pytest.fixture
@@ -132,6 +138,75 @@ def test_training_can_overfit_tiny_batch():
         last = run_epoch(model, loader, criterion, device, optimizer)
     assert last["loss"] < 0.2 * first["loss"]
     assert run_epoch(model, loader, criterion, device)["acc"] == 1.0
+
+
+def test_load_checkpoint_roundtrip(tmp_path):
+    """A checkpoint as written by ``fit`` loads and gives the same outputs."""
+    model = SmallCNN().eval()
+    config = {"model": "small", "train_sources": ["dataset2"], "variant": "raw", "img_size": 32,
+              "lr": 1e-3, "no_class_weights": False, "class_weights": [1.0] * len(CLASS_NAMES)}
+    torch.save({"state_dict": model.state_dict(), "config": config}, tmp_path / "best.pt")
+
+    loaded, loaded_config = load_checkpoint(tmp_path / "best.pt")
+    assert loaded_config == config
+    x = torch.randn(2, 3, 32, 32)
+    with torch.no_grad():
+        assert torch.allclose(loaded(x), model(x))
+
+
+def test_load_checkpoint_rejects_arbitrary_objects(tmp_path):
+    """weights_only=True: anything but tensors and plain types is refused."""
+    checkpoint = {"state_dict": SmallCNN().state_dict(),
+                  "config": {"model": "small", "out_dir": Path("runs")}}
+    torch.save(checkpoint, tmp_path / "best.pt")
+    with pytest.raises(pickle.UnpicklingError):
+        load_checkpoint(tmp_path / "best.pt")
+
+
+def test_square_crop_inside_image():
+    """The longer box side plus margin sets the side length: 40 px * 1.1 = 44 px."""
+    img = np.random.default_rng(0).integers(0, 256, (100, 100, 3), dtype=np.uint8)
+    crop = square_crop(img, 0.5, 0.5, 0.4, 0.2, margin=0.1)
+    assert np.array_equal(crop, img[28:72, 28:72])
+
+
+def test_square_crop_reflects_at_border():
+    """A crop reaching 6 px over the left edge stays square, filled by reflection."""
+    img = np.random.default_rng(0).integers(0, 256, (100, 100, 3), dtype=np.uint8)
+    crop = square_crop(img, 0.05, 0.5, 0.1, 0.2, margin=0.1)
+    assert crop.shape == (22, 22, 3)
+    assert np.array_equal(crop[:, 6:], img[39:61, 0:16])
+    assert np.array_equal(crop[:, :6], img[39:61, 0:6][:, ::-1])
+
+
+def test_prepare_cnn_crops_without_white_balance(tmp_path, monkeypatch):
+    """The "pp" crops are cut from photos preprocessed with wb=False."""
+    from scripts import prepare_cnn_crops
+
+    dataset = tmp_path / "dataset2"
+    (dataset / "images").mkdir(parents=True)
+    (dataset / "labels").mkdir()
+    for split in ("train", "val"):
+        cv2.imwrite(str(dataset / "images" / f"{split}.png"), np.zeros((50, 50, 3), dtype=np.uint8))
+        (dataset / "labels" / f"{split}.txt").write_text("0 0.5 0.5 0.4 0.4\n")
+        (dataset / f"{split}.txt").write_text(f"./images/{split}.png\n")
+    seen = []
+
+    def spy_preprocess(img, wb=True):
+        seen.append(wb)
+        return img
+
+    # DATA_OUT must point to tmp_path: main() deletes the old crop folder
+    monkeypatch.setattr(prepare_cnn_crops, "DS", dataset)
+    monkeypatch.setattr(prepare_cnn_crops, "DATA_OUT", tmp_path / "data")
+    monkeypatch.setattr(prepare_cnn_crops, "preprocess", spy_preprocess)
+    monkeypatch.setattr("sys.argv", ["prepare_cnn_crops"])
+    prepare_cnn_crops.main()
+
+    assert seen == [False, False]
+    out_root = tmp_path / "data" / "crops" / "dataset2_pp"
+    assert (out_root / "train" / "1c" / "train_0.jpg").exists()
+    assert (out_root / "val" / "1c" / "val_0.jpg").exists()
 
 
 def test_read_box_file_with_and_without_conf(tmp_path):

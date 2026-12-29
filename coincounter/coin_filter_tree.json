@@ -1,0 +1,38 @@
+{
+ "feature": "edge_strength",
+ "threshold": 1.3101,
+ "le": {
+  "feature": "color_diff",
+  "threshold": 9.0277,
+  "le": {
+   "feature": "edge_spread",
+   "threshold": 0.1097,
+   "le": {
+    "coin": true
+   },
+   "gt": {
+    "coin": false
+   }
+  },
+  "gt": {
+   "feature": "edge_strength",
+   "threshold": 0.9881,
+   "le": {
+    "coin": false
+   },
+   "gt": {
+    "coin": true
+   }
+  }
+ },
+ "gt": {
+  "feature": "color_diff",
+  "threshold": 1.4391,
+  "le": {
+   "coin": false
+  },
+  "gt": {
+   "coin": true
+  }
+ }
+}
